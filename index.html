@@ -354,7 +354,7 @@ openSheet(`<h3>حسابك محظور</h3><p>السبب: ${esc(b.reason||"مخا�
 <div class="sheetBtns"><button class="ok" onclick="closeSheet();auth.signOut()">حسنًا</button></div>`);
 hideSplash();return}}
 enterApp();hideSplash()});
-function hideSplash(){setTimeout(()=>$("splash").classList.add("hide"),600)}
+function hideSplash(){setTimeout(()=>$("splash").classList.add("hide"),100)}
 function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));
 $("fab").style.display=(id==="mainScr"&&currentTab==="chats")?"grid":"none"}
 function enterApp(){showScreen("mainScr");showTab("chats");listenChats();listenChannels()}
