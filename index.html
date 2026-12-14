@@ -1,0 +1,781 @@
+<!doctype html><html lang="ar" dir="rtl" translate="no"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SHADOW Chat</title>
+<style>
+*{box-sizing:border-box;max-width:100%}html,body{overflow-x:hidden}
+body{margin:0;padding:14px 14px 100px;color:#f2f2ff;font-family:system-ui,sans-serif;min-height:100vh;
+background:radial-gradient(800px 450px at 85% -5%,rgba(168,85,247,.35),transparent 60%),
+radial-gradient(700px 450px at 5% 30%,rgba(34,211,238,.22),transparent 60%),#07030f}
+body.light{color:#1b1430;background:#f4f1ff}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.head{display:flex;align-items:center;gap:8px}.sp{flex:1}.title{font-size:19px;font-weight:800}
+.me,.sub{color:#a5a5c4;font-size:13px}.sub{line-height:1.9}
+.logo{width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:900;
+background:rgba(19,16,38,.85);border:1px solid rgba(168,85,247,.6);box-shadow:0 0 20px rgba(168,85,247,.5)}
+.card{background:rgba(19,16,38,.82);border:1px solid rgba(168,85,247,.35);border-radius:22px;padding:18px;margin:14px 0}
+body.light .card{background:#fff}
+input,select{background:rgba(7,3,15,.85);color:#fff;border:1px solid rgba(34,211,238,.4);border-radius:16px;
+padding:15px;margin:8px 0;width:100%;font-size:16px;outline:none}
+body.light input,body.light select{background:#fff;color:#1b1430}
+button{background:#0b1f14;color:#4ade80;border:1px solid #22c55e;border-radius:14px;padding:14px 18px;
+font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
+button.ghost{background:rgba(7,3,15,.8);color:#22d3ee;border-color:rgba(34,211,238,.6)}
+button.danger{background:rgba(30,5,12,.9);color:#fb7185;border-color:rgba(251,113,133,.65)}
+.wide{width:100%}.iconBtn{width:50px;height:50px;border-radius:16px;padding:0;flex:none}
+.small{padding:6px 9px;font-size:12px;border-radius:11px}
+.chips{display:flex;gap:9px;margin:12px 0;overflow-x:auto}
+.chip{padding:9px 18px;border-radius:99px;border:1px solid rgba(168,85,247,.45);cursor:pointer;font-weight:700;white-space:nowrap}
+.chip.on{border-color:#22d3ee;color:#22d3ee}.sec{color:#a5a5c4;font-weight:700;margin:18px 2px 8px}
+.item{display:flex;align-items:center;gap:10px;padding:13px 2px;cursor:pointer;border-bottom:1px solid rgba(168,85,247,.18)}
+.item>div{min-width:0;flex:1}.last{color:#a5a5c4;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ava{width:56px;height:56px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+font-weight:900;color:#07030f;overflow:hidden;background:linear-gradient(135deg,#e9d5ff,#67e8f9)}
+.ava img{width:100%;height:100%;object-fit:cover}
+@keyframes glow{to{filter:drop-shadow(0 0 20px rgba(251,191,36,.95))}}
+.ownerRing{border:3px solid transparent;background:linear-gradient(#130f26,#130f26) padding-box,
+conic-gradient(#78350f,#fbbf24,#fff7cc,#f59e0b,#451a03,#fde68a,#78350f) border-box;
+box-shadow:0 0 30px rgba(251,191,36,.75);animation:glow 2.4s ease-in-out infinite alternate}
+.botRing{box-shadow:0 0 0 2px #07030f,0 0 0 4px #22d3ee,0 0 24px rgba(34,211,238,.8)}
+.dotOn{width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid #07030f;flex:none;margin-inline-start:-23px;margin-top:38px;z-index:2}
+.check{display:inline-flex;width:19px;height:19px;border-radius:50%;background:#0ea5e9;color:#fff;
+align-items:center;justify-content:center;font-size:12px;font-weight:900;margin-right:5px;vertical-align:-3px}
+.ownerTag{display:inline-block;background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#451a03;
+font-size:12px;font-weight:900;padding:3px 12px;border-radius:99px;margin-top:6px}
+#fab{position:fixed;bottom:100px;inset-inline-end:18px;width:64px;height:64px;border-radius:50%;padding:0;z-index:14}
+nav{position:fixed;bottom:10px;right:10px;left:10px;display:none;justify-content:space-around;
+background:rgba(19,16,38,.55);border:1px solid rgba(168,85,247,.4);border-radius:26px;padding:8px;z-index:15;
+backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+nav a{color:#a5a5c4;flex:1;text-align:center;cursor:pointer;padding:9px 4px;border-radius:99px}
+nav a.on{color:#fff;font-weight:800;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.view{display:none}.view.on{display:block}.step{display:none}.step.on{display:block}
+.sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30}
+.sheet .box{position:absolute;bottom:0;right:0;left:0;background:#130f26;max-height:88vh;overflow:auto;
+border-top:1px solid rgba(168,85,247,.55);border-radius:28px 28px 0 0;padding:20px 18px}
+body.light .sheet .box{background:#fff}
+.menuItem{display:flex;align-items:center;gap:14px;padding:15px 2px;font-size:17px;font-weight:700;cursor:pointer;border-bottom:1px solid rgba(168,85,247,.2)}
+.mic{width:50px;height:50px;border-radius:16px;flex:none;display:flex;align-items:center;justify-content:center;
+background:rgba(124,58,237,.25);border:1px solid rgba(168,85,247,.5);color:#22d3ee}
+#msgs{display:flex;flex-direction:column;gap:9px;padding:12px 0 150px}
+.msg{max-width:82%;padding:10px 14px;border-radius:18px;line-height:1.7;overflow-wrap:anywhere;
+background:rgba(19,16,38,.88);border:1px solid rgba(168,85,247,.35);align-self:flex-start}
+body.light .msg{background:#fff}
+.msg.mine{align-self:flex-end;color:#fff;border-color:transparent;background:linear-gradient(135deg,rgba(124,58,237,.92),rgba(8,145,178,.92))}
+.msg.big{font-size:52px;background:none;border:0}.from{font-size:12px;color:#22d3ee;font-weight:800;cursor:pointer}
+.at{font-size:11px;opacity:.75;text-align:left}.fwd{font-size:12px;opacity:.85;font-style:italic}
+.msg:has(img),.msg:has(video){padding:5px}
+.msg img{width:100%;border-radius:16px;display:block;cursor:pointer}
+.quote{border-inline-start:3px solid #22d3ee;background:rgba(34,211,238,.1);border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:6px}
+#composer{position:fixed;bottom:10px;right:10px;left:10px;display:none;gap:7px;z-index:16;align-items:center}
+#composer input{margin:0;border-radius:99px}#composer button{border-radius:50%;width:50px;height:50px;flex:none;padding:0}
+#recBtn{background:linear-gradient(135deg,#7c3aed,#0891b2);color:#fff;border-color:#22d3ee}
+#recBtn.rec{background:linear-gradient(135deg,#e11d48,#f59e0b)}
+#replyBar,#recBar{display:none;position:fixed;bottom:76px;right:10px;left:10px;z-index:16;
+background:rgba(19,16,38,.95);border:1px solid rgba(34,211,238,.5);border-radius:14px;padding:10px 14px}
+#recBar{align-items:center;gap:12px;border-color:rgba(251,113,133,.6)}
+#recBar .dot{width:13px;height:13px;border-radius:50%;background:#f43f5e;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#botBar{display:none;position:fixed;bottom:70px;right:10px;left:10px;z-index:17;gap:8px;overflow-x:auto;padding:8px;
+background:rgba(19,16,38,.72);border:1px solid rgba(34,211,238,.4);border-radius:18px;backdrop-filter:blur(16px)}
+#botBar button{flex:none;padding:9px 15px;font-size:14px;border-radius:99px;background:rgba(124,58,237,.35);color:#e9d5ff;border:1px solid rgba(168,85,247,.6)}
+#toast{position:fixed;bottom:104px;right:50%;transform:translateX(50%);background:#0b1f14;color:#4ade80;
+border:1px solid #22c55e;font-weight:800;padding:11px 20px;border-radius:14px;opacity:0;transition:.3s;z-index:60;max-width:92vw;text-align:center}
+.statusRow{display:flex;gap:14px;overflow-x:auto;padding:6px 2px}
+.statusItem{text-align:center;cursor:pointer;flex:none;width:74px}
+.statusItem .ava{margin:0 auto;box-shadow:0 0 0 2px #07030f,0 0 0 4px #a855f7}
+.nm{font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bigAva{width:140px;height:140px;font-size:46px;margin:10px auto}
+.setItem{display:flex;align-items:center;gap:14px;padding:15px 2px;cursor:pointer;border-bottom:1px solid rgba(168,85,247,.18)}
+.voice{display:flex;align-items:center;gap:10px;direction:ltr;background:rgba(255,255,255,.07);
+border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:6px 12px 6px 6px;min-width:210px}
+.voice .play{width:42px;height:42px;border-radius:50%;flex:none;padding:0;color:#fff;
+background:linear-gradient(135deg,#22d3ee,#a855f7);border-color:#22d3ee}
+.wave{display:flex;align-items:center;gap:3px;height:30px;flex:1}
+.wave i{flex:1;border-radius:99px;background:rgba(255,255,255,.35);min-height:5px}
+.wave i.on{background:linear-gradient(180deg,#a5f3fc,#22d3ee)}
+.dur{font-size:12px;background:rgba(0,0,0,.25);padding:3px 8px;border-radius:99px;font-weight:700}
+.vidWrap{position:relative;border-radius:16px;overflow:hidden;cursor:pointer}
+.vidWrap video{width:100%;display:block;background:#000}
+.vplay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.vplay span{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;
+background:rgba(10,6,24,.55);border:1px solid rgba(255,255,255,.5)}
+#viewer,#editor,#statusView{display:none;position:fixed;inset:0;background:rgba(3,1,10,.97);z-index:55}
+#viewer{align-items:center;justify-content:center}#viewer img{max-width:100%;max-height:100%}
+#editor{padding:18px;text-align:center;overflow:auto}
+#editCanvas{width:min(88vw,380px);height:min(88vw,380px);border-radius:24px;border:2px solid rgba(34,211,238,.6);touch-action:none;background:#000}
+#progressWrap{height:6px;border-radius:99px;background:rgba(168,85,247,.25);overflow:hidden;margin:14px 0}
+#progressBar{height:100%;width:25%;background:linear-gradient(90deg,#a855f7,#22d3ee);transition:.35s}
+.phoneRow{display:flex;gap:8px;direction:ltr}.phoneRow select{width:44%}.phoneRow input{flex:1;text-align:left}
+.genderRow{display:flex;gap:12px;margin:12px 0}
+.genderCard{flex:1;text-align:center;padding:18px 8px;border-radius:20px;cursor:pointer;font-weight:800;border:1px solid rgba(168,85,247,.45)}
+.genderCard.on{border-color:#22d3ee;color:#22d3ee}.genderCard img{width:84px;height:84px;border-radius:50%}
+.passWrap{position:relative}.passWrap input{padding-inline-end:58px}
+.eyeBtn{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:8px;width:44px;height:44px;
+border-radius:50%;padding:0;background:rgba(124,58,237,.3);color:#22d3ee;border:1px solid rgba(168,85,247,.55)}
+.bioBox{background:rgba(124,58,237,.16);border:1px solid rgba(168,85,247,.4);border-radius:16px;padding:12px 16px;margin:12px 0;line-height:1.9}
+#roomInfo{display:none;position:fixed;inset:0;background:rgba(3,1,10,.97);z-index:40;overflow:auto;padding:16px 16px 40px}
+.infoGrid{display:flex;gap:10px;margin:14px 0}
+.infoGrid div{flex:1;text-align:center;background:rgba(124,58,237,.16);border:1px solid rgba(168,85,247,.4);border-radius:18px;padding:14px 6px}
+.infoGrid b{font-size:21px;display:block}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;cursor:pointer}
+#statusView{background:#000;text-align:center}
+#statusBody img,#statusBody video{width:100%;height:100%;object-fit:contain}
+#statusProg{position:absolute;top:14px;right:14px;left:14px;height:4px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden;z-index:2}
+#statusProg i{display:block;height:100%;width:0;background:#fff}
+#statusTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;
+font-weight:800;padding:30px;line-height:1.8;background:linear-gradient(160deg,#4c1d95,#0891b2)}
+</style></head><body>
+<script>if(localStorage.theme==='light')document.body.classList.add('light')</script>
+
+<div class="view" id="v-auth">
+<div class="head"><button class="ghost iconBtn" id="authBack" style="visibility:hidden" onclick="stepBack()"></button>
+<div class="sp"></div><div class="me" id="stepLabel"></div></div>
+<div id="progressWrap"><div id="progressBar"></div></div>
+<div style="text-align:center;padding:18px 0 4px">
+<div class="logo" style="margin:0 auto 12px;width:86px;height:86px;font-size:28px;border-radius:24px">SH</div>
+<div style="font-size:30px;font-weight:800">SHADOW Chat</div></div>
+<div class="card step" id="step1"><div class="title">أدخل رقم هاتفك</div>
+<div class="sub">اختر كود الدولة ثم أدخل رقم الهاتف</div>
+<div class="phoneRow"><select id="country"></select><input id="aPhone" dir="ltr" inputmode="tel"></div>
+<button class="wide" onclick="phoneNext()">التالي</button>
+<button class="ghost wide" style="margin-top:10px" id="modeBtn" onclick="toggleMode()"></button></div>
+<div class="card step" id="step2"><div class="title">كلمة المرور</div><div class="sub" id="passSub"></div>
+<div class="passWrap"><input id="aPass" type="password">
+<button class="eyeBtn" id="eyeBtn" onclick="togglePass()"></button></div>
+<button class="wide" onclick="passNext()">التالي</button></div>
+<div class="card step" id="step3"><div class="title">الاسم واسم المستخدم</div>
+<label>اسمك</label><input id="aName">
+<label>اسم المستخدم</label><input id="aUser" dir="ltr" style="text-align:left">
+<label>الوصف الذي يظهر في ملفك الشخصي</label><input id="aBio">
+<div class="sub" id="userHint"></div>
+<button class="wide" onclick="nameNext()">التالي</button></div>
+<div class="card step" id="step4"><div class="title">الصورة والجنس</div>
+<div style="text-align:center"><div class="ava bigAva" id="regAva" onclick="regFile.click()">SH</div>
+<input id="regFile" type="file" accept="image/*" style="display:none" onchange="regPhoto(this)">
+<button class="ghost small" onclick="regFile.click()">إضافة صورة وتعديلها</button>
+<div class="sub">الصورة اختيارية، يمكنك تخطيها</div></div>
+<div class="genderRow">
+<div class="genderCard" id="gMale" onclick="pickGender('male')"><img id="imgMale"><div>ذكر</div></div>
+<div class="genderCard" id="gFemale" onclick="pickGender('female')"><img id="imgFemale"><div>أنثى</div></div>
+</div><button class="wide" onclick="finishRegister()">إنشاء الحساب</button></div></div>
+
+<div class="view" id="v-home">
+<div class="head"><button class="ghost iconBtn" id="avaBtn" onclick="showProfile()">S</button>
+<button class="ghost iconBtn" id="newBtn" onclick="openSheet('newSheet')"></button><div class="sp"></div>
+<div style="text-align:left"><div class="title">SHADOW Chat</div><div class="me" id="meUser">@</div></div>
+<div class="logo">SH</div></div>
+<div class="sec">حالات المسجلين عندك</div><div class="statusRow" id="statusRow"></div>
+<input id="search" placeholder="ابحث باسم المستخدم أو رقم الهاتف أو اسم مجموعة" oninput="renderHome()">
+<div class="chips" id="chips"></div><div id="homeList"></div>
+<button id="fab" onclick="openSheet('peopleSheet')"></button></div>
+
+<div class="view" id="v-chat">
+<div class="head"><button class="ghost iconBtn" id="chatBack" onclick="closeChat()"></button>
+<button class="ghost iconBtn" id="chatDots" onclick="chatMenu()"></button>
+<button class="ghost iconBtn" id="callBtn" onclick="callMenu()"></button>
+<button class="ghost small" id="joinBtn" style="display:none" onclick="joinRoom()"></button><div class="sp"></div>
+<div style="text-align:left"><div class="title" id="chatTitle" onclick="openInfo()"></div>
+<div class="me" id="chatSub"></div></div>
+<div class="ava" id="chatAva" style="width:54px;height:54px" onclick="openInfo()">SH</div></div>
+<input id="chatSearch" placeholder="ابحث داخل المحادثة" oninput="renderMsgs(window._msgs||[])">
+<div id="msgs"></div>
+<div id="replyBar"><span id="replyText"></span>
+<button class="ghost small" style="float:left" onclick="cancelReply()">إلغاء</button></div>
+<div id="recBar"><span class="dot"></span><span id="recTime">0:00</span><div class="sp"></div>
+<span class="sub">اضغط الميكروفون مرة أخرى للإرسال</span></div>
+<div id="botBar"></div>
+<div id="composer">
+<button class="ghost" id="mediaBtn" onclick="mediaMenu()"></button>
+<input id="mediaFile" type="file" style="display:none" onchange="sendMedia(this)">
+<button class="ghost" id="stickerBtn" onclick="stickerMenu()"></button>
+<button id="recBtn" onclick="toggleRec()"></button>
+<input id="msgInput" placeholder="اكتب رسالة" onkeydown="if(event.key==='Enter')sendMsg()">
+<button id="sendBtn" onclick="sendMsg()"></button></div></div>
+
+<div class="view" id="v-settings">
+<div class="head"><button class="ghost iconBtn" id="setBack" onclick="showView('home')"></button></div>
+<div style="text-align:center;margin:12px 0"><div class="sub" style="letter-spacing:3px">SHADOW CHAT</div>
+<div style="font-size:28px;font-weight:800" id="setHeading"></div></div>
+<div class="card" id="profileCard" style="text-align:center">
+<div class="ava bigAva" id="setAva" onclick="avaFile.click()">S</div>
+<input id="avaFile" type="file" accept="image/*" style="display:none" onchange="changeAvatar(this)">
+<div class="sub">اضغط على صورتك لتغييرها وتعديلها</div>
+<div id="setName" style="font-size:21px;font-weight:800"></div>
+<div class="me" id="setUser"></div><div class="me" id="setPhone"></div><div class="me" id="setGender"></div>
+<div id="setBadge"></div><div class="bioBox" id="setBio"></div>
+<button class="ghost wide" onclick="editBio()">تعديل الوصف</button></div>
+<div class="card" id="setList"></div>
+<button class="wide danger" id="logoutBtn" onclick="logout()">تسجيل الخروج</button></div>
+
+<div class="sheet" id="newSheet"><div class="box">
+<div class="head"><button class="ghost iconBtn closeX" onclick="closeSheets()"></button><div class="sp"></div><b>جديد</b></div>
+<div id="newMenu"></div>
+<input id="statusFile" type="file" style="display:none" onchange="statusMedia(this)"></div></div>
+
+<div class="sheet" id="peopleSheet"><div class="box">
+<div class="head"><button class="ghost iconBtn closeX" onclick="closeSheets()"></button><div class="sp"></div><b>جهات الاتصال</b></div>
+<input id="pSearch" dir="ltr" style="text-align:left" placeholder="اسم المستخدم أو رقم الهاتف">
+<button class="wide" onclick="openDM(pSearch.value)">بدء محادثة</button>
+<div class="sec">المسجلون عندك</div><div id="contacts"></div>
+<div class="sec">كل المستخدمين</div><div id="people"></div></div></div>
+
+<div class="sheet" id="profileSheet"><div class="box" style="text-align:center">
+<div class="ava bigAva" id="profAva">S</div>
+<div id="profName" style="font-size:23px;font-weight:800"></div>
+<div class="me" id="profUser"></div><div class="me" id="profPhone"></div>
+<div class="me" id="profGender"></div><div class="me" id="profSeen"></div>
+<div id="profBadge"></div><div class="bioBox" id="profBio"></div>
+<button class="wide" id="profChat">مراسلة</button>
+<button class="ghost wide" style="margin-top:9px" id="profSave"></button>
+<button class="ghost wide" style="margin-top:9px" id="profBlock"></button>
+<button class="ghost wide" style="margin-top:9px" id="profReport">إبلاغ</button>
+<button class="ghost wide" style="margin-top:9px" onclick="closeSheets()">إغلاق</button></div></div>
+
+<div class="sheet" id="uiSheet"><div class="box">
+<div class="head"><button class="ghost iconBtn closeX" onclick="uiDone(null)"></button><div class="sp"></div>
+<b id="uiTitle"></b></div><div class="sub" id="uiText" style="white-space:pre-line"></div>
+<input id="uiInput" style="display:none"><div id="uiOptions"></div>
+<button class="wide" id="uiOk" style="display:none;margin-top:10px"></button>
+<button class="ghost wide" style="margin-top:9px" onclick="uiDone(null)">إلغاء</button></div></div>
+
+<div id="roomInfo"></div>
+<div id="statusView"><div id="statusProg"><i></i></div><div id="statusBody"></div>
+<div style="position:absolute;bottom:26px;right:16px;left:16px;display:flex;gap:10px;z-index:2">
+<button class="ghost" style="flex:1" onclick="closeStatus()">إغلاق</button>
+<button style="flex:2" id="statusReply">الرد على الحالة</button></div></div>
+
+<div id="editor">
+<div class="head"><button class="ghost iconBtn" id="editX" onclick="closeEditor()"></button><div class="sp"></div>
+<b>تعديل الصورة</b></div><div class="sub">حرّك الصورة بصوبعك، وكبّرها من الشريط</div>
+<canvas id="editCanvas" width="640" height="640"></canvas>
+<input id="editZoom" type="range" min="1" max="3" step="0.01" value="1" style="accent-color:#22d3ee" oninput="drawEdit()">
+<div style="display:flex;gap:10px"><button class="ghost" style="flex:1" onclick="rotateEdit()">تدوير</button>
+<button style="flex:2" onclick="saveEdit()">تم</button></div></div>
+
+<nav id="mainNav"><a onclick="showSettings()">الإعدادات</a>
+<a onclick="showProfile()">الملف الشخصي</a>
+<a class="on" onclick="showView('home')">المحادثات</a></nav>
+<div id="viewer" onclick="this.style.display='none'"><img id="viewerImg"></div>
+<div id="toast"></div>
+<input id="roomFile" type="file" accept="image/*" style="display:none">
+<input id="importFile" type="file" accept=".json" style="display:none" onchange="importBackup(this)">
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyBoZ2fFb3FmvgmhSc6Mg7ICV-dNHeqXQtA",
+authDomain:"shadow-chat-41e48.firebaseapp.com",projectId:"shadow-chat-41e48",
+storageBucket:"shadow-chat-41e48.firebasestorage.app",messagingSenderId:"378590915439",
+appId:"1:378590915439:web:f69f3e9a0842b75697969a"})
+const authFB=firebase.auth(),db=firebase.firestore(),OWNER='kira',BOTU='shadowbot',$=id=>document.getElementById(id)
+const svg=s=>'data:image/svg+xml;utf8,'+encodeURIComponent(s)
+const BOT_AVA=svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#0b0620"/><circle cx="50" cy="50" r="34" fill="none" stroke="#22d3ee" stroke-width="3"/><rect x="30" y="36" width="40" height="30" rx="10" fill="#1e1b4b" stroke="#a855f7" stroke-width="3"/><circle cx="42" cy="50" r="5" fill="#22d3ee"/><circle cx="58" cy="50" r="5" fill="#22d3ee"/><path d="M42 60h16" stroke="#e9d5ff" stroke-width="3" stroke-linecap="round"/><path d="M50 36V24" stroke="#a855f7" stroke-width="3"/><circle cx="50" cy="20" r="4" fill="#fbbf24"/></svg>')
+const BOT={name:'SHADOW Bot',bio:'بوت SHADOW Chat الرسمي، اكتب /مساعدة أو اختر أمرًا من القائمة',avatar:BOT_AVA,verified:true,phone:'',gender:''}
+const P={back:'M15 5l-7 7 7 7',plus:'M12 5v14M5 12h14',x:'M6 6l12 12M18 6L6 18',
+phone:'M5 4h4l2 5-3 2a13 13 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z',
+video:'M3 7h12v10H3zM15 10l6-3v10l-6-3',image:'M3 5h18v14H3zM3 17l5-5 4 4 3-3 6 6',
+mic:'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3',stop:'M7 7h10v10H7z',
+send:'M3 12l18-8-6 18-3-7zM12 15l9-11',smile:'M8 14a5 5 0 0 0 8 0',play:'M8 5v14l11-7z',
+pause:'M8 5v14M16 5v14',reply:'M9 7L4 12l5 5M4 12h9a7 7 0 0 1 7 7v1',
+forward:'M15 7l5 5-5 5M20 12h-9a7 7 0 0 0-7 7v1',heart:'M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z',
+edit:'M4 20h4L20 8l-4-4L4 16zM14 6l4 4',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+pin:'M9 4h6l-1 7 3 3H7l3-3zM12 14v7',mute:'M4 10v4h4l5 4V6l-5 4zM16 9l6 6M22 9l-6 6',
+clock:'M12 7v5l3 2',lock:'M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3',
+eye:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z',
+users:'M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6',
+flag:'M5 21V4h12l-2 4 2 4H5',ban:'M6 6l12 12',globe:'M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+palette:'M12 21a3 3 0 0 1 3-3h2a4 4 0 0 0 4-4',archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+download:'M12 4v11M7 11l5 5 5-5M5 20h14',moon:'M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z',
+camera:'M3 8h18v12H3zM9 8l1.5-3h3L15 8',channel:'M4 10v4h3l10 5V5L7 10zM7 14v6'}
+const CIRC={smile:[12,12,9],clock:[12,12,9],eye:[12,12,3],ban:[12,12,9],globe:[12,12,9],palette:[12,12,9],camera:[12,14,3.5]}
+const ic=n=>'<svg class="ic" viewBox="0 0 24 24">'+(CIRC[n]?'<circle cx="'+CIRC[n][0]+'" cy="'+CIRC[n][1]+'" r="'+CIRC[n][2]+'"/>':'')+'<path d="'+P[n]+'"/></svg>'
+const dotsIc='<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>'
+let me=null,users={},rooms=[],filter='all',curRoom='',curPerson='',unsub=null,replyQuote=''
+let rec=null,chunks=[],recStart=0,entered=false,secret=0,mode='register',curStep=1,reg={gender:'',avatar:''}
+const store=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||'[]'):localStorage.setItem(k,JSON.stringify(v))
+const toggleIn=(k,x)=>{let a=store(k);a=a.includes(x)?a.filter(y=>y!==x):[...a,x];store(k,a);return a.includes(x)}
+const toast=t=>{const e=$('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,4000)}
+const esc=s=>String(s||'').replace(/[<>&"]/g,'')
+const cleanUser=u=>String(u||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,20)
+const digits=s=>String(s||'').replace(/\D/g,'')
+const isVer=u=>u===OWNER||u===BOTU||!!(users[u]&&users[u].verified)
+const isOn=u=>{const x=users[u];return x&&!x.hideSeen&&x.lastSeen&&Date.now()-x.lastSeen<70000}
+const badge=u=>isVer(u)?'<span class="check">✓</span>':''
+const ring=u=>u===OWNER?'ownerRing':u===BOTU?'botRing':''
+function defAva(g){const c=g==='female'?'#ec4899':'#0891b2'
+const hair=g==='female'?'<path d="M30 24a22 22 0 0 1 44 0v24a8 8 0 0 1-16 0V36H46v12a8 8 0 0 1-16 0z" fill="#3b0764"/>':'<path d="M32 36a20 20 0 0 1 40 0z" fill="#111827"/>'
+return svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 104"><rect width="104" height="104" fill="'+c+'"/>'+hair+'<circle cx="52" cy="44" r="17" fill="#fcd7b0"/><path d="M20 104a32 24 0 0 1 64 0z" fill="#1e1b4b"/></svg>')}
+const avaHtml=(u,cls)=>{const x=users[u]||{name:u}
+return '<div class="ava '+ring(u)+' '+(cls||'')+'"><img src="'+(x.avatar||defAva(x.gender))+'"></div>'}
+const room=()=>rooms.find(r=>r.id===curRoom)
+const isAdmin=r=>r&&(r.owner===me||(r.admins||[]).includes(me)||me===OWNER)
+function findUser(v){v=String(v||'').trim().toLowerCase().replace('@','')
+if(users[v])return v;const d=digits(v)
+return Object.keys(users).find(u=>digits(users[u].phone)===d&&d.length>6)||''}
+let uiCb=null
+function ui(title,text,opts,input,ok){return new Promise(res=>{uiCb=res
+$('uiTitle').textContent=title;$('uiText').textContent=text||''
+$('uiInput').style.display=input?'':'none';if(input)$('uiInput').value=input.val||''
+$('uiOptions').innerHTML=(opts||[]).map((o,i)=>'<div class="menuItem" onclick="uiDone('+i+')">'+esc(o)+'</div>').join('')
+$('uiOk').style.display=ok?'':'none';$('uiOk').textContent=ok||''
+$('uiOk').onclick=()=>uiDone(input?$('uiInput').value:true)
+$('uiSheet').style.display='block';if(input)setTimeout(()=>$('uiInput').focus(),100)})}
+function uiDone(v){$('uiSheet').style.display='none';if(uiCb)uiCb(v);uiCb=null}
+const choose=(t,o)=>ui(t,'',o),ask=(t,ph,val)=>ui(t,ph||'',null,{val:val||''},'تم')
+const confirmBox=t=>ui(t,'',null,null,'تأكيد')
+function openSheet(id){closeSheets();$(id).style.display='block';if(id==='peopleSheet')renderPeople()}
+function closeSheets(){document.querySelectorAll('.sheet').forEach(s=>s.style.display='none')}
+document.querySelectorAll('.sheet').forEach(s=>s.onclick=e=>{if(e.target===s)s.style.display='none'})
+function navSel(i){document.querySelectorAll('#mainNav a').forEach((a,j)=>a.classList.toggle('on',i===j))}
+function showView(v){['auth','home','chat','settings'].forEach(x=>$('v-'+x).classList.toggle('on',x===v))
+$('mainNav').style.display=(v==='home'||v==='settings')?'flex':'none'
+$('composer').style.display=v==='chat'?'flex':'none'
+$('botBar').style.display=v==='chat'&&String(curRoom).includes(BOTU)?'flex':'none'
+if(v==='home')navSel(2);if(v==='home')renderHome()}
+function showSettings(){$('profileCard').style.display='none';$('setList').style.display=''
+$('logoutBtn').style.display='';$('setHeading').textContent='الإعدادات';showView('settings');navSel(0);renderSettings()}
+function showProfile(){$('profileCard').style.display='';$('setList').style.display='none'
+$('logoutBtn').style.display='none';$('setHeading').textContent='الملف الشخصي';showView('settings');navSel(1);renderMe()}
+/* photo editor */
+let ed={img:null,cb:null,rot:0,x:0,y:0,drag:null}
+function editPhoto(file,cb){const rd=new FileReader();rd.onload=()=>{const im=new Image()
+im.onload=()=>{ed={img:im,cb,rot:0,x:0,y:0,drag:null};$('editZoom').value=1
+$('editor').style.display='block';drawEdit()};im.src=rd.result};rd.readAsDataURL(file)}
+function drawEdit(){const c=$('editCanvas'),x=c.getContext('2d');if(!ed.img)return
+x.fillStyle='#000';x.fillRect(0,0,640,640);x.save();x.translate(320+ed.x,320+ed.y);x.rotate(ed.rot*Math.PI/180)
+const s=Math.max(640/ed.img.width,640/ed.img.height)*(+$('editZoom').value)
+x.drawImage(ed.img,-ed.img.width*s/2,-ed.img.height*s/2,ed.img.width*s,ed.img.height*s);x.restore()}
+function rotateEdit(){ed.rot=(ed.rot+90)%360;drawEdit()}
+function closeEditor(){$('editor').style.display='none'}
+function saveEdit(){const d=$('editCanvas').toDataURL('image/jpeg',.82);closeEditor();if(ed.cb)ed.cb(d)}
+$('editCanvas').addEventListener('pointerdown',e=>{ed.drag={x:e.clientX-ed.x,y:e.clientY-ed.y}})
+addEventListener('pointermove',e=>{if(ed.drag){ed.x=e.clientX-ed.drag.x;ed.y=e.clientY-ed.drag.y;drawEdit()}})
+addEventListener('pointerup',()=>ed.drag=null)
+/* auth */
+const COUNTRIES=[['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],
+['الأردن','+962'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['العراق','+964'],
+['سوريا','+963'],['لبنان','+961'],['اليمن','+967'],['فلسطين','+970'],['ليبيا','+218'],['السودان','+249']]
+function showStep(n){curStep=n;[1,2,3,4].forEach(i=>$('step'+i).classList.toggle('on',i===n))
+$('progressBar').style.width=(n*25)+'%';$('stepLabel').textContent='خطوة '+n+' من 4'
+$('authBack').style.visibility=n>1?'visible':'hidden'
+$('passSub').textContent=mode==='register'?'اختر كلمة مرور لحسابك':'أدخل كلمة مرور حسابك'}
+function stepBack(){if(curStep>1)showStep(curStep-1)}
+function toggleMode(){mode=mode==='register'?'login':'register';syncMode()}
+function syncMode(){$('modeBtn').textContent=mode==='register'?'لدي حساب، تسجيل الدخول':'إنشاء حساب جديد';showStep(1)}
+function togglePass(){const p=$('aPass');p.type=p.type==='password'?'text':'password'
+$('eyeBtn').style.opacity=p.type==='password'?1:.45}
+const fullPhone=()=>$('country').value+digits($('aPhone').value).replace(/^0+/,'')
+function phoneNext(){if(digits($('aPhone').value).length<7)return toast('أدخل رقم هاتف صحيح');showStep(2)}
+async function passNext(){if($('aPass').value.length<6)return toast('كلمة المرور 6 أحرف على الأقل')
+if(mode==='login'){try{await authFB.signInWithEmailAndPassword(digits(fullPhone())+'@shadow.app',$('aPass').value)
+}catch(e){toast('رقم الهاتف أو كلمة المرور غير صحيحة')}return}showStep(3)}
+async function nameNext(){const u=cleanUser($('aUser').value)
+if(!$('aName').value.trim())return toast('أدخل اسمك')
+if(u.length<3)return toast('اسم المستخدم 3 أحرف على الأقل')
+if(u===BOTU)return toast('اسم المستخدم محجوز')
+const d=await db.collection('users').doc(u).get()
+if(d.exists)return toast('اسم المستخدم مستخدم بالفعل')
+$('aUser').value=u;showStep(4)}
+function pickGender(g){reg.gender=g;$('gMale').classList.toggle('on',g==='male')
+$('gFemale').classList.toggle('on',g==='female')
+if(!reg.avatar)$('regAva').innerHTML='<img src="'+defAva(g)+'">'}
+function regPhoto(inp){const f=inp.files[0];inp.value='';if(f)editPhoto(f,d=>{reg.avatar=d;$('regAva').innerHTML='<img src="'+d+'">'})}
+async function finishRegister(){const u=cleanUser($('aUser').value)
+try{await authFB.createUserWithEmailAndPassword(digits(fullPhone())+'@shadow.app',$('aPass').value)
+await db.collection('users').doc(u).set({name:$('aName').value.trim(),phone:fullPhone(),
+bio:$('aBio').value.trim(),gender:reg.gender,avatar:reg.avatar,lastSeen:Date.now(),showPhone:true})
+localStorage.me=u;enter(u)}catch(e){toast(e.code==='auth/email-already-in-use'?'الرقم مسجل بالفعل، سجل الدخول':'حدث خطأ، حاول مرة أخرى')}}
+authFB.onAuthStateChanged(async user=>{if(!user||entered)return
+let u=localStorage.me
+if(!u){const q=await db.collection('users').where('phone','==','+'+user.email.split('@')[0]).get()
+if(!q.empty)u=q.docs[0].id}
+if(u)enter(u)})
+async function enter(u){if(entered)return;entered=true;me=u;localStorage.me=u
+const pin=localStorage.pin
+if(pin){const v=await ask('قفل التطبيق','أدخل الرقم السري');if(v!==pin){toast('رقم سري غير صحيح');location.reload();return}}
+db.collection('users').onSnapshot(s=>{users={};s.forEach(d=>users[d.id]=d.data());users[BOTU]=BOT
+renderMe();renderHome();renderStatus();if(curRoom)renderChatHead()})
+db.collection('rooms').onSnapshot(s=>{rooms=s.docs.map(d=>({id:d.id,...d.data()}));renderHome()
+if(curRoom)renderChatHead()})
+setInterval(()=>{if(me)db.collection('users').doc(me).update({lastSeen:Date.now()}).catch(()=>{})},30000)
+db.collection('users').doc(me).update({lastSeen:Date.now()}).catch(()=>{})
+showView('home')
+if(location.hash.startsWith('#join='))setTimeout(()=>openRoom(location.hash.slice(6)),1200)}
+function logout(){authFB.signOut();localStorage.removeItem('me');location.reload()}
+function renderMe(){if(!me||!users[me])return;const x=users[me]
+$('meUser').textContent='@'+me;$('avaBtn').innerHTML='<img src="'+(x.avatar||defAva(x.gender))+'" style="width:100%;height:100%;border-radius:16px;object-fit:cover">'
+$('setAva').className='ava bigAva '+ring(me);$('setAva').innerHTML='<img src="'+(x.avatar||defAva(x.gender))+'">'
+$('setName').innerHTML=esc(x.name)+badge(me);$('setUser').textContent='@'+me
+$('setPhone').textContent=x.phone||'';$('setGender').textContent=x.gender==='female'?'أنثى':x.gender==='male'?'ذكر':''
+$('setBadge').innerHTML=me===OWNER?'<span class="ownerTag">مالك التطبيق</span>':''
+$('setBio').textContent=x.bio||'لا يوجد وصف بعد'}
+async function editBio(){const v=await ask('الوصف','اكتب وصفًا يراه من يدخل ملفك',users[me].bio||'')
+if(v!==null){await db.collection('users').doc(me).update({bio:v});toast('تم حفظ الوصف')}}
+function changeAvatar(inp){const f=inp.files[0];inp.value='';if(f)editPhoto(f,async d=>{
+await db.collection('users').doc(me).update({avatar:d});toast('تم تغيير الصورة')})}
+/* home */
+const FILTERS=[['all','الكل'],['dm','المحادثات'],['group','المجموعات'],['channel','القنوات'],['archived','الأرشيف']]
+function roomTitle(r){if(r.type!=='dm')return r.name||'بدون اسم'
+const o=(r.members||[]).find(x=>x!==me)||me;return (users[o]||{}).name||o}
+function roomAva(r){if(r.type==='dm'){const o=(r.members||[]).find(x=>x!==me)||me;return avaHtml(o)+(isOn(o)?'<span class="dotOn"></span>':'')}
+return '<div class="ava">'+(r.avatar?'<img src="'+r.avatar+'">':esc((r.name||'SH').slice(0,2)))+'</div>'}
+function renderHome(){if(!me)return
+$('chips').innerHTML=FILTERS.map(f=>'<span class="chip '+(filter===f[0]?'on':'')+'" onclick="filter=\''+f[0]+'\';renderHome()">'+f[1]+'</span>').join('')
+const q=($('search').value||'').toLowerCase(),arch=store('archived'),pinned=store('pinned'),muted=store('muted')
+let list=rooms.filter(r=>(r.members||[]).includes(me)||r.public)
+if(filter==='archived')list=list.filter(r=>arch.includes(r.id))
+else{list=list.filter(r=>!arch.includes(r.id));if(filter!=='all')list=list.filter(r=>r.type===filter)}
+if(q)list=list.filter(r=>roomTitle(r).toLowerCase().includes(q)||(r.members||[]).some(u=>u.includes(q)||digits((users[u]||{}).phone).includes(digits(q))))
+list.sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||(b.lastAt||0)-(a.lastAt||0))
+$('homeList').innerHTML=list.length?list.map(r=>{
+const o=r.type==='dm'?(r.members||[]).find(x=>x!==me):''
+return '<div class="item" onclick="openRoom(\''+r.id+'\')">'+roomAva(r)+
+'<div><b>'+esc(roomTitle(r))+(o?badge(o):'')+'</b>'+(muted.includes(r.id)?' 🔕':'')+(pinned.includes(r.id)?' 📌':'')+
+'<div class="last">'+esc(r.last||(r.type==='channel'?'قناة':r.type==='group'?'مجموعة':'ابدأ المحادثة'))+'</div></div>'+
+'<button class="ghost small" onclick="event.stopPropagation();toggleIn(\'pinned\',\''+r.id+'\');renderHome()">تثبيت</button>'+
+'<button class="ghost small" onclick="event.stopPropagation();toggleIn(\'archived\',\''+r.id+'\');renderHome()">أرشفة</button></div>'}).join('')
+:'<div class="sub" style="text-align:center;padding:30px">لا توجد محادثات بعد، اضغط + لبدء محادثة</div>'}
+function renderStatus(){if(!me)return;const contacts=store('contacts')
+const withSt=Object.keys(users).filter(u=>users[u].status&&(u===me||contacts.includes(u)))
+$('statusRow').innerHTML='<div class="statusItem" onclick="myStatus()">'+avaHtml(me)+
+'<div class="nm">حالتي +</div></div>'+withSt.filter(u=>u!==me).map(u=>
+'<div class="statusItem" onclick="viewStatus(\''+u+'\')">'+avaHtml(u)+
+'<div class="nm">'+esc(users[u].name||u)+'</div></div>').join('')}
+async function myStatus(){const i=await choose('حالتي',['حالة نصية','صورة أو فيديو','حذف حالتي'])
+if(i===0){const v=await ask('حالة نصية','اكتب حالتك');if(v)saveStatus({text:v})}
+if(i===1)$('statusFile').click()
+if(i===2){await db.collection('users').doc(me).update({status:null});toast('تم حذف الحالة')}}
+async function saveStatus(s){s.at=Date.now();await db.collection('users').doc(me).update({status:s});toast('تم نشر الحالة')}
+function statusMedia(inp){const f=inp.files[0];inp.value='';if(!f)return
+if(f.type.startsWith('image'))editPhoto(f,d=>saveStatus({img:d}))
+else readFile(f,d=>saveStatus({video:d}))}
+let stTimer=null,stUser=''
+function viewStatus(u){const s=(users[u]||{}).status;if(!s)return toast('لا توجد حالة')
+stUser=u;$('statusBody').innerHTML=s.img?'<img src="'+s.img+'">':
+s.video?'<video src="'+s.video+'" autoplay playsinline></video>':'<div id="statusTxt">'+esc(s.text||'')+'</div>'
+$('statusView').style.display='block'
+const bar=$('statusProg').firstElementChild;bar.style.transition='none';bar.style.width='0'
+requestAnimationFrame(()=>{bar.style.transition='width 5s linear';bar.style.width='100%'})
+clearTimeout(stTimer);stTimer=setTimeout(closeStatus,5200)}
+function closeStatus(){$('statusView').style.display='none';clearTimeout(stTimer)}
+$('statusReply').onclick=()=>{closeStatus();if(stUser&&stUser!==me)openDM(stUser)}
+function renderPeople(){const contacts=store('contacts')
+const row=u=>'<div class="item" onclick="showProfileOf(\''+u+'\')">'+avaHtml(u)+(isOn(u)?'<span class="dotOn"></span>':'')+
+'<div><b>'+esc(users[u].name||u)+badge(u)+'</b><div class="last">@'+u+(isOn(u)?' · متصل الآن':'')+
+(users[u].status?' · عنده حالة':'')+'</div></div></div>'
+$('contacts').innerHTML=contacts.filter(u=>users[u]).map(row).join('')||'<div class="sub">لم تسجل أحدًا بعد، افتح ملف أي شخص واضغط تسجيل</div>'
+$('people').innerHTML=Object.keys(users).filter(u=>u!==me).map(row).join('')}
+function showProfileOf(u){closeSheets();const x=users[u]||{name:u};curPerson=u
+$('profAva').className='ava bigAva '+ring(u);$('profAva').innerHTML='<img src="'+(x.avatar||defAva(x.gender))+'">'
+$('profName').innerHTML=esc(x.name||u)+badge(u);$('profUser').textContent='@'+u
+$('profPhone').textContent=x.showPhone===false?'':(x.phone||'')
+$('profGender').textContent=x.gender==='female'?'أنثى':x.gender==='male'?'ذكر':''
+$('profSeen').textContent=isOn(u)?'متصل الآن':x.hideSeen?'':'آخر ظهور '+(x.lastSeen?new Date(x.lastSeen).toLocaleString('ar-EG'):'')
+$('profBadge').innerHTML=u===OWNER?'<span class="ownerTag">مالك التطبيق</span>':''
+$('profBio').textContent=x.bio||'لا يوجد وصف'
+$('profChat').onclick=()=>openDM(u)
+const saved=store('contacts').includes(u)
+$('profSave').textContent=saved?'إلغاء التسجيل من جهات الاتصال':'تسجيل في جهات الاتصال'
+$('profSave').onclick=()=>{toggleIn('contacts',u);renderStatus();showProfileOf(u);toast(saved?'تم إلغاء التسجيل':'تم التسجيل، ستظهر حالاته عندك')}
+const blocked=store('blocked').includes(u)
+$('profBlock').textContent=blocked?'إلغاء الحظر':'حظر'
+$('profBlock').onclick=()=>{toggleIn('blocked',u);showProfileOf(u)}
+$('profReport').onclick=async()=>{await db.collection('reports').add({from:me,about:u,at:Date.now()});toast('تم إرسال الإبلاغ')}
+openSheet('profileSheet')}
+/* chat */
+async function openDM(v){const u=findUser(v);if(!u)return toast('المستخدم غير موجود')
+if(u===me)return toast('لا يمكنك مراسلة نفسك')
+const id='dm_'+[me,u].sort().join('__')
+if(!rooms.find(r=>r.id===id))await db.collection('rooms').doc(id).set(
+{type:'dm',members:[me,u],last:'',lastAt:Date.now()})
+closeSheets();openRoom(id)}
+function openRoom(id){curRoom=id;const r=room();if(!r)return
+curPerson=r.type==='dm'?(r.members||[]).find(x=>x!==me):''
+showView('chat');renderChatHead()
+if(r.type==='channel')db.collection('rooms').doc(id).update({views:(r.views||0)+1}).catch(()=>{})
+if(unsub)unsub()
+unsub=db.collection('messages').where('room','==',id).onSnapshot(s=>{
+window._msgs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);renderMsgs(window._msgs)})}
+function renderChatHead(){const r=room();if(!r)return
+$('chatTitle').innerHTML=esc(roomTitle(r))+(curPerson?badge(curPerson):'')
+$('chatAva').className='ava '+ring(curPerson)
+$('chatAva').innerHTML=r.type==='dm'?'<img src="'+((users[curPerson]||{}).avatar||defAva((users[curPerson]||{}).gender))+'">':
+r.avatar?'<img src="'+r.avatar+'">':esc((r.name||'SH').slice(0,2))
+const mem=r.members||[]
+$('chatSub').textContent=r.type==='dm'?(isOn(curPerson)?'متصل الآن':'@'+curPerson):
+r.type==='channel'?mem.length+' متابع · '+(r.views||0)+' مشاهدة':mem.length+' عضو'
+const joined=mem.includes(me)
+$('joinBtn').style.display=joined?'none':''
+$('joinBtn').textContent=r.type==='channel'?'متابعة':'انضمام'
+const canSend=joined&&!(r.adminsOnly&&!isAdmin(r))&&!(r.type==='channel'&&!isAdmin(r))
+$('composer').style.opacity=canSend?1:.45;$('msgInput').disabled=!canSend
+$('msgInput').placeholder=canSend?'اكتب رسالة':r.type==='channel'?'المشرفون فقط ينشرون هنا':'انضم أولًا للإرسال'
+$('botBar').style.display=curPerson===BOTU?'flex':'none'}
+async function joinRoom(){const r=room();await db.collection('rooms').doc(curRoom)
+.update({members:[...(r.members||[]),me]});toast(r.type==='channel'?'أنت تتابع القناة الآن':'انضممت للمجموعة')}
+function closeChat(){if(unsub)unsub();curRoom='';showView('home')}
+const fmtT=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})
+function renderMsgs(list){const q=($('chatSearch').value||'').toLowerCase(),hidden=store('hidden')
+const r=room()
+$('msgs').className=localStorage.secret==='1'?'secret':''
+$('msgs').innerHTML=list.filter(m=>!hidden.includes(m.id)&&(!q||(m.text||'').toLowerCase().includes(q)))
+.map(m=>{const mine=m.from===me
+let body=''
+if(m.deleted)body='<i>تم حذف هذه الرسالة</i>'
+else if(m.img)body='<img src="'+m.img+'" onclick="viewImg(this.src)">'+(m.text?esc(m.text):'')
+else if(m.video)body='<div class="vidWrap" onclick="playVid(this)"><video src="'+m.video+'" preload="metadata"></video><div class="vplay"><span>'+ic('play')+'</span></div></div>'
+else if(m.voice)body=voiceHtml(m)
+else body=esc(m.text)
+const reacts=m.reacts?Object.values(m.reacts).join(' '):''
+return '<div class="msg '+(mine?'mine':'')+(m.big?' big':'')+'" onclick="msgMenu(\''+m.id+'\')">'+
+(r&&r.type!=='dm'&&!mine?'<div class="from" onclick="event.stopPropagation();showProfileOf(\''+m.from+'\')">'+esc(m.name||m.from)+badge(m.from)+'</div>':'')+
+(m.fwd?'<div class="fwd">رسالة محولة</div>':'')+
+(m.quote?'<div class="quote">'+esc(m.quote)+'</div>':'')+body+
+(reacts?'<div>'+reacts+'</div>':'')+
+'<div class="at">'+fmtT(m.at)+(m.edited?' · معدلة':'')+(mine?(m.read?' ✓✓':' ✓'):'')+'</div></div>'}).join('')
+scrollTo(0,document.body.scrollHeight)
+list.filter(m=>m.from!==me&&!m.read).forEach(m=>db.collection('messages').doc(m.id).update({read:true}).catch(()=>{}))}
+function viewImg(src){$('viewerImg').src=src;$('viewer').style.display='flex'}
+function playVid(w){const v=w.querySelector('video');v.controls=true;v.play();w.querySelector('.vplay').style.display='none'}
+function voiceHtml(m){const bars=Array.from({length:26},(_,i)=>'<i style="height:'+(8+((i*37)%24))+'px"></i>').join('')
+return '<div class="voice"><button class="play" onclick="event.stopPropagation();playVoice(this,\''+m.id+'\')">'+ic('play')+'</button>'+
+'<div class="wave">'+bars+'</div><span class="dur">'+(m.dur||'0:00')+'</span></div>'}
+let curAudio=null
+function playVoice(btn,id){const m=(window._msgs||[]).find(x=>x.id===id);if(!m)return
+if(curAudio){curAudio.pause();curAudio=null;btn.innerHTML=ic('play');return}
+curAudio=new Audio(m.voice);curAudio.play();btn.innerHTML=ic('pause')
+const bars=btn.parentElement.querySelectorAll('.wave i');let i=0
+const iv=setInterval(()=>{if(i<bars.length)bars[i++].classList.add('on');else clearInterval(iv)},180)
+curAudio.onended=()=>{btn.innerHTML=ic('play');curAudio=null;bars.forEach(b=>b.classList.remove('on'))}}
+async function pushMsg(data){const r=room();if(!r)return
+if(curPerson&&store('blocked').includes(curPerson))return toast('أنت حاظر هذا الشخص')
+const msg={room:curRoom,from:me,name:(users[me]||{}).name||me,at:Date.now(),read:false,...data}
+if(replyQuote){msg.quote=replyQuote;cancelReply()}
+await db.collection('messages').add(msg)
+const last=data.text||(data.img?'صورة':data.video?'فيديو':data.voice?'رسالة صوتية':'رسالة')
+await db.collection('rooms').doc(curRoom).update({last,lastAt:Date.now()}).catch(()=>{})
+if(curPerson===BOTU)botReply(data.text||'')}
+function sendMsg(){const t=$('msgInput').value.trim();if(!t)return;$('msgInput').value='';pushMsg({text:t})}
+function cancelReply(){replyQuote='';$('replyBar').style.display='none'}
+async function mediaMenu(){const i=await choose('إرسال وسائط',['صورة من المعرض','فيديو من المعرض','التقاط صورة بالكاميرا'])
+if(i===null)return;const f=$('mediaFile');f.removeAttribute('capture')
+f.accept=i===1?'video/*':'image/*';if(i===2)f.setAttribute('capture','environment');f.click()}
+function readFile(f,cb){if(f.size>750000)return toast('الملف كبير، اختر ملفًا أصغر من 750 كيلوبايت')
+const rd=new FileReader();rd.onload=()=>cb(rd.result);rd.readAsDataURL(f)}
+function sendMedia(inp){const f=inp.files[0];inp.value='';if(!f)return
+if(f.type.startsWith('image'))editPhoto(f,d=>pushMsg({img:d}))
+else readFile(f,d=>pushMsg({video:d}))}
+async function stickerMenu(){const s=['😂','❤️','🔥','👍','😮','😢','🎉','👑','💀','🫡']
+const i=await choose('ملصقات',s);if(i!==null)pushMsg({text:s[i],big:true})}
+async function toggleRec(){if(rec&&rec.state==='recording'){rec.stop();return}
+try{const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+rec=new MediaRecorder(stream);chunks=[];recStart=Date.now()
+rec.ondataavailable=e=>chunks.push(e.data)
+rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop())
+$('recBtn').classList.remove('rec');$('recBtn').innerHTML=ic('mic');$('recBar').style.display='none'
+const blob=new Blob(chunks,{type:rec.mimeType})
+if(blob.size>750000)return toast('الرسالة الصوتية طويلة جدًا')
+const sec=Math.round((Date.now()-recStart)/1000)
+const rd=new FileReader();rd.onload=()=>pushMsg({voice:rd.result,dur:'0:'+String(sec).padStart(2,'0')})
+rd.readAsDataURL(blob)}
+rec.start();$('recBtn').classList.add('rec');$('recBtn').innerHTML=ic('stop');$('recBar').style.display='flex'
+const iv=setInterval(()=>{if(!rec||rec.state!=='recording')return clearInterval(iv)
+const s=Math.floor((Date.now()-recStart)/1000);$('recTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500)
+}catch(e){toast('اسمح باستخدام الميكروفون أولًا')}}
+async function msgMenu(id){const m=(window._msgs||[]).find(x=>x.id===id);if(!m||m.deleted)return
+const mine=m.from===me
+const opts=['رد','تفاعل','تحويل','نسخ']
+if(mine)opts.push('تعديل','حذف عند الكل')
+opts.push('حذف عندي')
+const i=await choose('الرسالة',opts);if(i===null)return;const act=opts[i]
+if(act==='رد'){replyQuote=(m.name||m.from)+': '+(m.text||'وسائط')
+$('replyText').textContent=replyQuote;$('replyBar').style.display='block';$('msgInput').focus()}
+if(act==='تفاعل'){const e=['❤️','😂','🔥','👍','😮'];const j=await choose('تفاعل',e)
+if(j!==null)db.collection('messages').doc(id).update({['reacts.'+me]:e[j]})}
+if(act==='تحويل'){const names=rooms.filter(r=>(r.members||[]).includes(me))
+const j=await choose('تحويل إلى',names.map(roomTitle));if(j===null)return
+const keep=curRoom;curRoom=names[j].id
+await pushMsg({text:m.text||'',img:m.img||'',video:m.video||'',voice:m.voice||'',fwd:true,big:!!m.big})
+curRoom=keep;toast('تم التحويل')}
+if(act==='نسخ'){navigator.clipboard&&navigator.clipboard.writeText(m.text||'');toast('تم النسخ')}
+if(act==='تعديل'){const v=await ask('تعديل الرسالة','',m.text||'')
+if(v)db.collection('messages').doc(id).update({text:v,edited:true})}
+if(act==='حذف عند الكل'){if(await confirmBox('حذف الرسالة عند الكل؟'))
+db.collection('messages').doc(id).update({deleted:true,text:'',img:'',video:'',voice:''})}
+if(act==='حذف عندي'){toggleIn('hidden',id);renderMsgs(window._msgs)}}
+async function chatMenu(){const r=room();if(!r)return
+const opts=[]
+if(r.type!=='dm')opts.push(r.type==='channel'?'معلومات القناة':'معلومات المجموعة')
+else opts.push('الملف الشخصي')
+opts.push(store('muted').includes(curRoom)?'إلغاء الكتم':'كتم الإشعارات',
+store('pinned').includes(curRoom)?'إلغاء التثبيت':'تثبيت المحادثة',
+store('archived').includes(curRoom)?'إخراج من الأرشيف':'أرشفة',
+'خلفية المحادثة','مسح المحادثة عندي')
+if(curPerson)opts.push(store('blocked').includes(curPerson)?'إلغاء الحظر':'حظر','إبلاغ')
+const i=await choose(roomTitle(r),opts);if(i===null)return;const a=opts[i]
+if(a.startsWith('معلومات'))openInfo()
+if(a==='الملف الشخصي')showProfileOf(curPerson)
+if(a.includes('الكتم')){toggleIn('muted',curRoom);toast('تم')}
+if(a.includes('التثبيت')){toggleIn('pinned',curRoom);toast('تم')}
+if(a.includes('أرش')){toggleIn('archived',curRoom);closeChat()}
+if(a==='خلفية المحادثة'){const inp=document.createElement('input');inp.type='file';inp.accept='image/*'
+inp.onchange=()=>{const f=inp.files[0];if(f)readFile(f,d=>{$('msgs').style.background='url('+d+') center/cover';toast('تم تغيير الخلفية')})};inp.click()}
+if(a==='مسح المحادثة عندي'){(window._msgs||[]).forEach(m=>{if(!store('hidden').includes(m.id))toggleIn('hidden',m.id)});renderMsgs(window._msgs)}
+if(a==='حظر'||a==='إلغاء الحظر')toggleIn('blocked',curPerson)
+if(a==='إبلاغ'){await db.collection('reports').add({from:me,about:curPerson,at:Date.now()});toast('تم إرسال الإبلاغ')}}
+async function callMenu(){const i=await choose('اتصال',['مكالمة صوتية','مكالمة فيديو'])
+if(i!==null)toast('المكالمات قيد التطوير، ستتوفر قريبًا')}
+/* bot */
+const BOT_CMDS=['/مساعدة','/نكتة','/حكمة','/لعبة تخمين','/حجر','/ورقة','/مقص','/نرد','/عملة','/حظي']
+function botCmd(c){$('msgInput').value=c;sendMsg()}
+function botSay(t){setTimeout(()=>db.collection('messages').add({room:curRoom,from:BOTU,
+name:'SHADOW Bot',text:t,at:Date.now(),read:true}),700)}
+function botReply(t){t=t.trim()
+const jokes=['مرة واحد اشترى ساعة، قال للبائع: عايزها تمشي، قال له: ما هي بتمشي لوحدها','مرة نملة اتجوزت فيل، يوم الفرح الفيل اختفى، قالت: أكيد مستخبي في حتة']
+const wis=['من جد وجد','الوقت كالسيف إن لم تقطعه قطعك','الصبر مفتاح الفرج']
+if(t==='/مساعدة')botSay('أوامري: /نكتة /حكمة /لعبة تخمين /حجر /ورقة /مقص /نرد /عملة /حظي، أو اختر من القائمة فوق صندوق الإرسال')
+else if(t==='/نكتة')botSay(jokes[Math.floor(Math.random()*jokes.length)])
+else if(t==='/حكمة')botSay(wis[Math.floor(Math.random()*wis.length)])
+else if(t==='/لعبة تخمين'){secret=1+Math.floor(Math.random()*10);botSay('اخترت رقمًا من 1 إلى 10، اكتب الرقم الذي تتوقعه')}
+else if(secret&&/^\d+$/.test(t)){const n=+t
+if(n===secret){botSay('أحسنت، الرقم صحيح. اكتب /لعبة تخمين للعب مرة أخرى');secret=0}
+else botSay(n<secret?'الرقم أكبر من ذلك':'الرقم أصغر من ذلك')}
+else if(['/حجر','/ورقة','/مقص'].includes(t)){const o=['حجر','ورقة','مقص'][Math.floor(Math.random()*3)]
+const win=(t==='/حجر'&&o==='مقص')||(t==='/ورقة'&&o==='حجر')||(t==='/مقص'&&o==='ورقة')
+botSay('اخترت أنا: '+o+'، '+(t.slice(1)===o?'تعادلنا':win?'فزت أنت':'فزت أنا'))}
+else if(t==='/نرد')botSay('النرد أظهر: '+(1+Math.floor(Math.random()*6)))
+else if(t==='/عملة')botSay(Math.random()<.5?'وجه العملة: ملك':'وجه العملة: كتابة')
+else if(t==='/حظي')botSay('حظك اليوم '+Math.floor(Math.random()*101)+' من 100')
+else if(t)botSay('أهلًا بك في SHADOW Chat. اكتب /مساعدة لترى أوامري وألعابي')}
+/* new group/channel/status */
+async function newRoom(type){closeSheets()
+const name=await ask(type==='channel'?'قناة جديدة':'مجموعة جديدة','الاسم');if(!name)return
+const desc=await ask('الوصف','وصف يراه من يدخل')||''
+const pub=await choose('الخصوصية',['مفتوحة للكل','للأعضاء فقط'])
+const ref=await db.collection('rooms').add({type,name,desc,avatar:'',owner:me,admins:[me],
+members:[me],public:pub===0,adminsOnly:type==='channel',views:0,last:'',lastAt:Date.now()})
+openRoom(ref.id);toast('تم الإنشاء، دوس على الصورة لتعديلها وإضافة الأعضاء')}
+/* room info like WhatsApp */
+async function saveRoom(patch){await db.collection('rooms').doc(curRoom).update(patch)
+Object.assign(room()||{},patch);openInfo();renderChatHead()}
+function openInfo(){const r=room();if(!r)return
+if(r.type==='dm')return showProfileOf(curPerson)
+const mem=r.members||[],adm=isAdmin(r),joined=mem.includes(me)
+const imgs=(window._msgs||[]).filter(m=>m.img&&!m.deleted).map(m=>m.img)
+$('roomInfo').innerHTML=
+'<div class="head"><button class="ghost iconBtn" onclick="roomInfo.style.display=\'none\'">'+ic('back')+'</button><div class="sp"></div><b>'+
+(r.type==='channel'?'معلومات القناة':'معلومات المجموعة')+'</b></div>'+
+'<div style="text-align:center"><div class="ava bigAva" '+(adm?'onclick="roomFile.click()"':'')+'>'+
+(r.avatar?'<img src="'+r.avatar+'">':esc((r.name||'SH').slice(0,2)))+'</div>'+
+(adm?'<div class="sub">اضغط على الصورة لتغييرها وتعديلها</div>':'')+
+'<div style="font-size:25px;font-weight:800">'+esc(r.name)+'</div>'+
+'<div class="me">'+(r.type==='channel'?'قناة':'مجموعة')+(r.public?' · مفتوحة للكل':' · للأعضاء فقط')+'</div></div>'+
+'<div class="infoGrid"><div><b>'+mem.length+'</b>'+(r.type==='channel'?'متابع':'عضو')+'</div>'+
+(r.type==='channel'?'<div><b>'+(r.views||0)+'</b>مشاهدة</div>':'')+
+'<div><b>'+imgs.length+'</b>صورة</div></div>'+
+'<div class="sec">الوصف</div><div class="bioBox">'+esc(r.desc||'لا يوجد وصف بعد')+'</div>'+
+(adm?'<button class="ghost wide" onclick="editRoomDesc()">تعديل الوصف</button>':'')+
+(r.type==='channel'&&!adm?'<button class="wide" style="margin-top:10px" onclick="toggleFollow()">'+
+(joined?'إلغاء المتابعة':'متابعة القناة')+'</button>':'')+
+(adm?'<div class="sec">التحكم</div>'+
+'<button class="ghost wide" onclick="toggleRoomKey(\'public\')">'+(r.public?'جعلها للأعضاء فقط':'جعلها مفتوحة للكل')+'</button>'+
+'<button class="ghost wide" style="margin-top:9px" onclick="toggleRoomKey(\'adminsOnly\')">'+
+(r.adminsOnly?'السماح للكل بالإرسال':'المشرفون فقط يرسلون')+'</button>'+
+'<button class="ghost wide" style="margin-top:9px" onclick="addMember()">إضافة عضو</button>':'')+
+'<button class="ghost wide" style="margin-top:9px" onclick="copyInvite()">نسخ رابط الدعوة</button>'+
+'<div class="sec">'+(r.type==='channel'?'المتابعون':'الأعضاء')+' ('+mem.length+')</div>'+
+mem.map(u=>{const x=users[u]||{name:u}
+return '<div class="item">'+avaHtml(u)+(isOn(u)?'<span class="dotOn"></span>':'')+
+'<div onclick="roomInfo.style.display=\'none\';showProfileOf(\''+u+'\')"><b>'+esc(x.name||u)+badge(u)+'</b>'+
+'<div class="last">@'+u+(u===r.owner?' · المنشئ':(r.admins||[]).includes(u)?' · مشرف':'')+
+(isOn(u)?' · متصل الآن':'')+'</div></div>'+
+(adm&&u!==me&&u!==r.owner?'<button class="ghost small" onclick="promote(\''+u+'\')">'+
+((r.admins||[]).includes(u)?'إلغاء إشراف':'مشرف')+'</button>'+
+'<button class="danger small" onclick="kick(\''+u+'\')">طرد</button>':'')+'</div>'}).join('')+
+(imgs.length?'<div class="sec">صور ووسائط</div><div class="gallery">'+
+imgs.map(s=>'<img src="'+s+'" onclick="viewImg(this.src)">').join('')+'</div>':'')+
+(joined&&r.owner!==me?'<button class="wide danger" style="margin-top:18px" onclick="leaveRoom()">مغادرة</button>':'')+
+(r.owner===me?'<button class="wide danger" style="margin-top:18px" onclick="deleteRoom()">حذف '+
+(r.type==='channel'?'القناة':'المجموعة')+'</button>':'')
+$('roomInfo').style.display='block'}
+$('roomFile').onchange=function(){const f=this.files[0];this.value=''
+if(f)editPhoto(f,d=>saveRoom({avatar:d}))}
+async function editRoomDesc(){const v=await ask('الوصف','اكتب الوصف',room().desc||'')
+if(v!==null)saveRoom({desc:v})}
+function toggleRoomKey(k){saveRoom({[k]:!room()[k]})}
+async function toggleFollow(){let m=(room().members||[]).slice()
+m=m.includes(me)?m.filter(x=>x!==me):[...m,me];await saveRoom({members:m})
+toast(m.includes(me)?'أنت تتابع القناة الآن':'ألغيت المتابعة')}
+async function addMember(){const v=await ask('إضافة عضو','اسم المستخدم أو رقم الهاتف');if(!v)return
+const u=findUser(v);if(!u)return toast('المستخدم غير موجود')
+if((room().members||[]).includes(u))return toast('عضو بالفعل')
+saveRoom({members:[...(room().members||[]),u]});toast('تمت الإضافة')}
+async function kick(u){if(await confirmBox('طرد '+u+'؟')){
+saveRoom({members:(room().members||[]).filter(x=>x!==u)});toast('تم الطرد')}}
+function promote(u){let a=(room().admins||[]).slice()
+a=a.includes(u)?a.filter(x=>x!==u):[...a,u];saveRoom({admins:a})}
+function copyInvite(){const link=location.origin+location.pathname+'#join='+curRoom
+navigator.clipboard&&navigator.clipboard.writeText(link);toast('تم نسخ رابط الدعوة')}
+async function leaveRoom(){if(!await confirmBox('المغادرة فعلًا؟'))return
+await db.collection('rooms').doc(curRoom).update({members:(room().members||[]).filter(x=>x!==me)})
+$('roomInfo').style.display='none';closeChat()}
+async function deleteRoom(){if(!await confirmBox('الحذف نهائي، متأكد؟'))return
+await db.collection('rooms').doc(curRoom).delete();$('roomInfo').style.display='none';closeChat()}
+/* settings */
+function renderSettings(){const x=users[me]||{}
+const items=[
+['edit','تعديل الاسم',x.name||'',async()=>{const v=await ask('الاسم','',x.name||'')
+if(v)db.collection('users').doc(me).update({name:v})}],
+['globe','اللغة',localStorage.langName||'العربية',async()=>{
+const langs=['العربية','English','Français','Español','Deutsch','Türkçe']
+const i=await choose('اختر اللغة',langs);if(i===null)return
+localStorage.langName=langs[i];toast('تم اختيار '+langs[i]+(i>1?'، وستعمل بالإنجليزية حاليًا':''));renderSettings()}],
+['moon','الوضع الليلي والنهاري',document.body.classList.contains('light')?'نهاري':'ليلي',()=>{
+document.body.classList.toggle('light');localStorage.theme=document.body.classList.contains('light')?'light':'dark';renderSettings()}],
+['palette','ألوان التطبيق','بنفسجي وسماوي',async()=>{
+const i=await choose('اختر اللون',['بنفسجي وسماوي','أخضر','وردي','ذهبي']);if(i===null)return
+document.body.style.filter=['','hue-rotate(90deg)','hue-rotate(280deg)','hue-rotate(190deg)'][i];toast('تم تغيير اللون')}],
+['eye','إظهار رقم الهاتف',x.showPhone===false?'مخفي':'ظاهر',async()=>{
+await db.collection('users').doc(me).update({showPhone:x.showPhone===false});renderSettings()}],
+['clock','إخفاء آخر ظهور ومتصل الآن',x.hideSeen?'مخفي':'ظاهر',async()=>{
+await db.collection('users').doc(me).update({hideSeen:!x.hideSeen});renderSettings()}],
+['lock','قفل التطبيق برقم سري',localStorage.pin?'مفعّل':'غير مفعّل',async()=>{
+const v=await ask('الرقم السري','اتركه فارغًا للإلغاء',localStorage.pin||'')
+if(v===null)return;if(v)localStorage.pin=v;else localStorage.removeItem('pin');toast('تم');renderSettings()}],
+['eye','وضع السرية للرسائل',localStorage.secret==='1'?'مفعّل، الرسائل مموّهة':'غير مفعّل',()=>{
+localStorage.secret=localStorage.secret==='1'?'0':'1';renderSettings()}],
+['download','نسخة احتياطية','حفظ جهات الاتصال والإعدادات',async()=>{
+const i=await choose('النسخة الاحتياطية',['تصدير نسخة','استيراد نسخة']);if(i===null)return
+if(i===0){const data=JSON.stringify({contacts:store('contacts'),pinned:store('pinned'),muted:store('muted')})
+const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(data)
+a.download='shadow-backup.json';a.click()}else $('importFile').click()}],
+['users','جهات الاتصال',store('contacts').length+' مسجل عندك',()=>openSheet('peopleSheet')],
+['ban','المحظورون',store('blocked').length+' محظور',async()=>{
+const b=store('blocked');if(!b.length)return toast('لا يوجد محظورون')
+const i=await choose('اضغط لإلغاء الحظر',b);if(i!==null){toggleIn('blocked',b[i]);renderSettings()}}]]
+$('setList').innerHTML=items.map((it,i)=>'<div class="setItem" onclick="setAct('+i+')">'+
+'<span class="mic">'+ic(it[0])+'</span><div style="flex:1"><b>'+it[1]+'</b>'+
+'<div class="sub">'+esc(it[2])+'</div></div></div>').join('')
+window._setItems=items}
+function setAct(i){window._setItems[i][3]()}
+function importBackup(inp){const f=inp.files[0];inp.value='';if(!f)return
+const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result)
+store('contacts',d.contacts||[]);store('pinned',d.pinned||[]);store('muted',d.muted||[])
+toast('تم استيراد النسخة');renderHome()}catch(e){toast('ملف غير صحيح')}};rd.readAsText(f)}
+/* init */
+$('country').innerHTML=COUNTRIES.map(c=>'<option value="'+c[1]+'">'+c[0]+' '+c[1]+'</option>').join('')
+$('imgMale').src=defAva('male');$('imgFemale').src=defAva('female')
+$('authBack').innerHTML=ic('back');$('eyeBtn').innerHTML=ic('eye')
+$('newBtn').innerHTML=ic('plus');$('fab').innerHTML=ic('plus')
+$('chatBack').innerHTML=ic('back');$('chatDots').innerHTML=dotsIc;$('callBtn').innerHTML=ic('phone')
+$('mediaBtn').innerHTML=ic('image');$('stickerBtn').innerHTML=ic('smile')
+$('recBtn').innerHTML=ic('mic');$('sendBtn').innerHTML=ic('send')
+$('setBack').innerHTML=ic('back');$('editX').innerHTML=ic('x')
+document.querySelectorAll('.closeX').forEach(b=>b.innerHTML=ic('x'))
+$('newMenu').innerHTML=[['users','مجموعة جديدة',"newRoom('group')"],
+['channel','قناة جديدة',"newRoom('channel')"],['clock','حالة جديدة','closeSheets();myStatus()'],
+['smile','محادثة البوت',"closeSheets();openDM('shadowbot')"]]
+.map(m=>'<div class="menuItem" onclick="'+m[2]+'"><span class="mic">'+ic(m[0])+'</span>'+m[1]+'</div>').join('')
+$('botBar').innerHTML=BOT_CMDS.map(c=>'<button onclick="botCmd(\''+c+'\')">'+c+'</button>').join('')
+syncMode();showView('auth')
+</script></body></html>
