@@ -2576,5 +2576,312 @@ row.appendChild(badge);
 }catch(e){}
 })();
 </script>
+<style>
+#mainScr>.head,#tab-chats>.searchBox{display:none!important}
+#msgs .bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#msgs .bubble img{pointer-events:none;-webkit-user-drag:none}
+</style>
+<script>
+/* إصلاح شامل من مراجعة الملف */
+(function(){
+if(window._finalFix)return;window._finalFix=1;
+
+/* 1) المجلدات بالمعرف الحقيقي من onclick */
+window.tgFolder=function(btn,type){
+document.querySelectorAll("#tgFolders button").forEach(function(b){b.classList.remove("on")});
+btn.classList.add("on");
+document.querySelectorAll("#chatList .chatRow").forEach(function(row){
+var m=(row.getAttribute("onclick")||"").match(/openChat\('([^']+)'\)/);
+if(!m){row.style.display=type==="all"?"":"none";return}
+var c=myChats.find(function(x){return x.id===m[1]});
+row.style.display=(type==="all"||(c&&c.type===type))?"":"none";
+});
+};
+
+/* 2) قص محصور جوه الصورة، مفيش أسود */
+window.applyCrop=function(){
+var cv=$("edCanvas"),rect=cv.getBoundingClientRect(),frame=$("cropFrame").getBoundingClientRect();
+if($("cropFrame").style.display==="none")return;
+snapshot();
+var sx=cv.width/rect.width,sy=cv.height/rect.height;
+var x=Math.max(0,(frame.left-rect.left)*sx);
+var y=Math.max(0,(frame.top-rect.top)*sy);
+var w=Math.min(cv.width-x,frame.width*sx);
+var h=Math.min(cv.height-y,frame.height*sy);
+if(w<10||h<10){toast("حرّك الصورة جوه المربع الأول");return}
+var tmp=document.createElement("canvas");
+tmp.width=Math.round(w);tmp.height=Math.round(h);
+var ctx=tmp.getContext("2d");
+ctx.fillStyle="#07121d";ctx.fillRect(0,0,tmp.width,tmp.height);
+ctx.drawImage(cv,x,y,w,h,0,0,tmp.width,tmp.height);
+cv.width=tmp.width;cv.height=tmp.height;
+cv.style.transform="";
+cv.getContext("2d").drawImage(tmp,0,0);
+hideCrop();toast("طُبّق القص");
+};
+
+/* 3) ضغطة طويلة: رد ونسخ وتثبيت وإبلاغ وحذف من عندي */
+var pressTimer=null;
+var msgs=document.getElementById("msgs");
+msgs.addEventListener("contextmenu",function(e){
+if(e.target.closest(".bubble")){e.preventDefault();msgSheet(e.target.closest(".bubble"))}
+});
+msgs.addEventListener("pointerdown",function(e){
+var b=e.target.closest(".bubble");if(!b)return;
+pressTimer=setTimeout(function(){msgSheet(b)},550);
+});
+["pointerup","pointermove","pointercancel"].forEach(function(ev){
+msgs.addEventListener(ev,function(){clearTimeout(pressTimer)});
+});
+window.msgSheet=function(b){
+if(!b||!curChat)return;
+var mine=b.classList.contains("mine");
+var text=(b.innerText||"").replace(/\d{1,2}:\d{2}.*$/,"").trim();
+var img=b.querySelector("img");
+window._msgCtx={b:b,text:text,img:img?img.src:"",mine:mine};
+openSheet('<h3>الرسالة</h3>'
++'<button class="rowBtn" onclick="msgReply()"><span>رد</span></button>'
++(text?'<button class="rowBtn" onclick="msgCopy()"><span>نسخ النص</span></button>':"")
++'<button class="rowBtn" onclick="msgPin()"><span>تثبيت في الأعلى</span></button>'
++(!mine?'<button class="rowBtn" onclick="msgReport()"><span>إبلاغ عن الرسالة</span></button>':"")
++'<button class="rowBtn danger" onclick="msgHide()"><span>حذف من عندي</span></button>'
++'<button class="rowBtn" onclick="closeSheet()"><span>إغلاق</span></button>');
+};
+window.msgReply=function(){
+closeSheet();
+var inp=$("msgInput");
+inp.value="ردًا على: "+(_msgCtx.text||"صورة")+"\n";
+inp.focus();inp.dispatchEvent(new Event("input"));
+};
+window.msgCopy=function(){
+closeSheet();
+if(navigator.clipboard)navigator.clipboard.writeText(_msgCtx.text);
+toast("اتنسخ النص");
+};
+window.msgPin=function(){
+closeSheet();
+var bar=document.getElementById("pinBar");
+if(!bar){
+bar=document.createElement("div");bar.id="pinBar";
+bar.style.cssText="padding:10px 14px;background:rgba(14,165,233,.15);border-bottom:1px solid #16324a;font-weight:800;font-size:13px";
+msgs.parentElement.insertBefore(bar,msgs);
+}
+bar.textContent="مثبتة: "+(_msgCtx.text||"صورة");
+bar.onclick=function(){bar.remove()};
+toast("اتثبتت، اضغط عليها لإلغاء التثبيت");
+};
+window.msgHide=function(){closeSheet();_msgCtx.b.remove();toast("اتحذفت من عندك")};
+window.msgReport=async function(){
+closeSheet();
+var reason=await askText("الإبلاغ عن الرسالة","اكتب سبب البلاغ، وهيوصل لإدارة التطبيق مع نص الرسالة.","سبب البلاغ","إرسال البلاغ");
+if(!reason)return;
+await db.collection("reports").add({
+from:me.uid,
+target:curChat.type==="dm"&&curChat.other?curChat.other.uid:curChat.id,
+chatId:curChat.id,
+msgText:_msgCtx.text||"صورة",
+reason:reason,at:Date.now()
+});
+toast("أُرسل البلاغ، شكرًا لك");
+};
+})();
+</script>
+<style>
+#mainScr>.head,#tab-chats>.searchBox{display:none!important}
+#msgs .bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#msgs .bubble img{pointer-events:none;-webkit-user-drag:none}
+.grpHead{text-align:center;padding:8px 0 4px}
+.grpHead .ava{width:96px!important;height:96px!important;font-size:38px;margin:auto}
+.grpBtns{display:flex;gap:8px;margin:14px 0}
+.grpBtns button{flex:1;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.08);color:#e6f2fb;font-weight:900;font-size:13px}
+.grpBtns button.danger{color:#fecaca}
+</style>
+<script>
+/* النسخة المتكاملة: إصلاحات + ضغطة طويلة + صفحة مجموعة */
+(function(){
+if(window._shadowFinal)return;window._shadowFinal=1;
+
+/* إلغاء نافذة التشخيص المؤقتة لو ظهرت */
+var diagWatch=setInterval(function(){
+var sh=document.getElementById("sheetBox");
+if(sh&&sh.textContent.includes("حقول المحادثة"))closeSheet();
+},300);
+setTimeout(function(){clearInterval(diagWatch)},8000);
+
+/* المجلدات والبحث بالمعرف الحقيقي */
+var folder="all";
+function applyChatFilter(){
+var q=((document.getElementById("tgSearch")||{}).value||"").trim();
+document.querySelectorAll("#chatList .chatRow").forEach(function(row){
+var m=(row.getAttribute("onclick")||"").match(/openChat\('([^']+)'\)/);
+var c=m&&window.myChats?myChats.find(function(x){return x.id===m[1]}):null;
+var okType=folder==="all"||(c&&c.type===folder);
+row.style.display=(okType&&(!q||row.textContent.includes(q)))?"":"none";
+});
+}
+window.tgFolder=function(btn,type){
+document.querySelectorAll("#tgFolders button").forEach(function(b){b.classList.remove("on")});
+btn.classList.add("on");folder=type;applyChatFilter();
+};
+var tgS=document.getElementById("tgSearch");
+if(tgS)tgS.addEventListener("input",applyChatFilter);
+
+/* قص محصور داخل الصورة، لا أسود */
+window.applyCrop=function(){
+var cv=$("edCanvas"),rect=cv.getBoundingClientRect(),fr=$("cropFrame").getBoundingClientRect();
+if($("cropFrame").style.display==="none")return;
+snapshot();
+var sx=cv.width/rect.width,sy=cv.height/rect.height;
+var x=Math.max(0,(fr.left-rect.left)*sx),y=Math.max(0,(fr.top-rect.top)*sy);
+var w=Math.min(cv.width-x,fr.width*sx),h=Math.min(cv.height-y,fr.height*sy);
+if(w<10||h<10){toast("حرّك الصورة جوه المربع الأول");return}
+var tmp=document.createElement("canvas");
+tmp.width=Math.round(w);tmp.height=Math.round(h);
+var ctx=tmp.getContext("2d");
+ctx.fillStyle="#07121d";ctx.fillRect(0,0,tmp.width,tmp.height);
+ctx.drawImage(cv,x,y,w,h,0,0,tmp.width,tmp.height);
+cv.width=tmp.width;cv.height=tmp.height;cv.style.transform="";
+cv.getContext("2d").drawImage(tmp,0,0);
+hideCrop();toast("طُبّق القص");
+};
+
+/* ربط كل فقاعة بمعرف رسالتها */
+async function tagBubbles(){
+if(!curChat)return;
+var bubbles=document.querySelectorAll("#msgs .bubble");
+if(!bubbles.length)return;
+var snap=await db.collection("chats").doc(curChat.id).collection("messages")
+.orderBy("at").limitToLast(200).get().catch(function(){return null});
+if(!snap||snap.docs.length!==bubbles.length)return;
+snap.docs.forEach(function(d,i){
+bubbles[i].dataset.mid=d.id;
+bubbles[i].dataset.from=d.data().from||"";
+});
+}
+new MutationObserver(function(){tagBubbles()})
+.observe(document.getElementById("msgs"),{childList:true});
+
+/* الضغطة الطويلة */
+var timer=null,msgs=document.getElementById("msgs");
+msgs.addEventListener("contextmenu",function(e){
+var b=e.target.closest(".bubble");
+if(b){e.preventDefault();msgSheet(b)}
+});
+msgs.addEventListener("pointerdown",function(e){
+var b=e.target.closest(".bubble");if(!b)return;
+timer=setTimeout(function(){msgSheet(b)},550);
+});
+["pointerup","pointermove","pointercancel"].forEach(function(ev){
+msgs.addEventListener(ev,function(){clearTimeout(timer)});
+});
+window.msgSheet=function(b){
+if(!b||!curChat)return;
+var mine=b.classList.contains("mine");
+var text=(b.innerText||"").replace(/\d{1,2}:\d{2}.*$/,"").trim();
+window._msgCtx={b:b,text:text,mine:mine,mid:b.dataset.mid||"",from:b.dataset.from||""};
+openSheet("<h3>الرسالة</h3>"
++'<button class="rowBtn" onclick="msgReply()"><span>رد</span></button>'
++(text?'<button class="rowBtn" onclick="msgCopy()"><span>نسخ النص</span></button>':"")
++'<button class="rowBtn" onclick="msgPin()"><span>تثبيت في الأعلى</span></button>'
++(!mine?'<button class="rowBtn" onclick="msgReport()"><span>إبلاغ عن الرسالة</span></button>':"")
++(mine&&_msgCtx.mid?'<button class="rowBtn danger" onclick="msgDeleteAll()"><span>حذف من عند الكل</span></button>':"")
++'<button class="rowBtn danger" onclick="msgHide()"><span>حذف من عندي</span></button>'
++'<button class="rowBtn" onclick="closeSheet()"><span>إغلاق</span></button>');
+};
+window.msgReply=function(){closeSheet();var i=$("msgInput");
+i.value="ردًا على: "+(_msgCtx.text||"صورة")+"\n";i.focus();
+i.dispatchEvent(new Event("input"))};
+window.msgCopy=function(){closeSheet();
+if(navigator.clipboard)navigator.clipboard.writeText(_msgCtx.text);
+toast("اتنسخ النص")};
+window.msgPin=function(){closeSheet();
+var bar=document.getElementById("pinBar");
+if(!bar){bar=document.createElement("div");bar.id="pinBar";
+bar.style.cssText="padding:10px 14px;background:rgba(14,165,233,.15);font-weight:800;font-size:13px";
+msgs.parentElement.insertBefore(bar,msgs)}
+bar.textContent="مثبتة: "+(_msgCtx.text||"صورة");
+bar.onclick=function(){bar.remove()};toast("اتثبتت")};
+window.msgHide=function(){closeSheet();_msgCtx.b.remove();toast("اتحذفت من عندك")};
+window.msgDeleteAll=async function(){closeSheet();
+await db.collection("chats").doc(curChat.id).collection("messages")
+.doc(_msgCtx.mid).delete().catch(function(){toast("تعذر الحذف")});
+toast("اتحذفت من عند الكل")};
+window.msgReport=async function(){closeSheet();
+var reason=await askText("الإبلاغ عن الرسالة",
+"اكتب سبب البلاغ، وهيوصل لإدارة التطبيق مع نص الرسالة.","سبب البلاغ","إرسال البلاغ");
+if(!reason)return;
+await db.collection("reports").add({from:me.uid,
+target:_msgCtx.from||curChat.id,chatId:curChat.id,
+msgId:_msgCtx.mid,msgText:_msgCtx.text||"صورة",
+reason:reason,at:Date.now()});
+toast("أُرسل البلاغ، شكرًا لك")};
+
+/* آخر ظهور بصيغة مدة */
+setInterval(async function(){
+if(!curChat||curChat.type!=="dm"||!curChat.other)return;
+var sub=$("chatSub");
+if(sub.textContent==="يكتب الآن...")return;
+var p=await getProfile(curChat.other.uid);
+if(!p||p.hideLastSeen||!p.lastSeen)return;
+var m=Math.floor((Date.now()-p.lastSeen)/60000);
+sub.textContent=m<2?"متصل الآن":m<60?"آخر ظهور قبل "+m+" دقيقة":
+m<1440?"آخر ظهور قبل "+Math.floor(m/60)+" ساعة":
+"آخر ظهور قبل "+Math.floor(m/1440)+" يوم";
+},5000);
+
+/* صفحة المجموعة والقناة زي تيليجرام */
+window.chatInfo=async function(){
+var c=curChat;if(!c)return;
+if(c.type==="dm")return viewProfile(c.other.uid);
+var isAdmin=c.admin===me.uid;
+var membersHtml="";
+if(isAdmin){
+for(var i=0;i<c.members.length;i++){
+var uid=c.members[i],p=uid===me.uid?myProfile:await getProfile(uid);
+membersHtml+='<div class="chatRow" style="cursor:default">'+avatarHTML(p,42)
++'<span class="mid"><span class="nm">'+esc(p.name)+badge(p)+'</span>'
++'<span class="last">@'+esc(p.username||"")+(c.admin===uid?" ، المشرف":"")+"</span></span>"
++(uid!==me.uid?'<button class="chip" style="background:#7f1d1d;color:#fecaca" onclick="kickMember(\''+uid+'\')">إخراج</button>':"")
++"</div>";
+}
+}
+openSheet('<div class="grpHead">'
++(c.photo?'<img class="ava" src="'+c.photo+'">':'<span class="ava">'+esc((c.name||"?")[0])+"</span>")
++'<div class="nm" style="justify-content:center;font-size:21px;margin-top:10px">'+esc(c.name)+"</div>"
++'<div class="last">'+c.members.length+(c.type==="group"?" عضو":" مشترك")+"</div></div>"
++'<div class="grpBtns">'
++'<button onclick="closeSheet()">مراسلة</button>'
++'<button onclick="toggleMute()">كتم</button>'
++(isAdmin?'<button onclick="grpInvite()">رابط الدعوة</button>':"")
++(isAdmin?"":'<button class="danger" onclick="leaveChat()">مغادرة</button>')
++"</div>"
++(c.desc?'<div class="last" style="text-align:center">'+esc(c.desc)+"</div>":"")
++(isAdmin?'<div class="setGroup">الأعضاء</div>'+membersHtml
+:'<p class="last" style="text-align:center;padding:14px">قائمة الأعضاء ظاهرة للمشرف فقط</p>')
++'<button class="rowBtn" onclick="closeSheet()"><span>إغلاق</span></button>');
+};
+window.grpInvite=function(){
+var link=location.origin+location.pathname+"?join="+curChat.id;
+if(navigator.clipboard)navigator.clipboard.writeText(link);
+toast("اتنسخ رابط الدعوة");
+};
+window.toggleMute=async function(){
+var muted=(myProfile.muted||[]).includes(curChat.id);
+var next=muted?(myProfile.muted||[]).filter(function(x){return x!==curChat.id})
+:(myProfile.muted||[]).concat(curChat.id);
+await db.collection("users").doc(me.uid).update({muted:next});
+myProfile.muted=next;toast(muted?"اتلغى الكتم":"اتكتمت المحادثة");
+};
+var joinId=new URLSearchParams(location.search).get("join");
+if(joinId){
+var joinWatch=setInterval(async function(){
+if(!window.me)return;clearInterval(joinWatch);
+await db.collection("chats").doc(joinId).update({
+members:firebase.firestore.FieldValue.arrayUnion(me.uid)}).catch(function(){});
+openChat(joinId);
+},800);
+}
+})();
+</script>
 </body>
 </html>
