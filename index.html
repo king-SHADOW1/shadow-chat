@@ -664,10 +664,19 @@ $("searchBtn").style.visibility=(t==="chats"||t==="channels")?"visible":"hidden"
 if(t==="settings")renderSettings();
 if(t==="profile")renderProfile();
 if(t==="channels")renderChannels()}
+function closeSearch(){
+const w=$("searchWrap");
+if(!w.classList.contains("on"))return;
+w.classList.remove("on");searchQ="";$("searchInput").value="";
+renderChats();renderChannels()}
 function toggleSearch(){
-const w=$("searchWrap");w.classList.toggle("on");
-if(w.classList.contains("on"))$("searchInput").focus();
-else{searchQ="";$("searchInput").value="";renderChats();renderChannels()}}
+const w=$("searchWrap");
+if(w.classList.contains("on"))return closeSearch();
+w.classList.add("on");$("searchInput").focus()}
+document.addEventListener("click",e=>{
+if(!$("searchWrap").classList.contains("on"))return;
+if(e.target.closest("#searchWrap")||e.target.closest("#searchBtn"))return;
+closeSearch()});
 $("searchInput").addEventListener("input",e=>{
 searchQ=e.target.value.trim().toLowerCase();
 renderChats();renderChannels()});
@@ -921,13 +930,4 @@ function markSeen(){
 if(!curChat)return;
 msgDocs.forEach(m=>{
 if(m.from!==me.uid&&!(m.seenBy||[]).includes(me.uid)){
-db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
-.update({seenBy:FV.arrayUnion(me.uid)}).catch(()=>{})}})}
-
-/* عرض الرسائل */
-function msgPreview(m){
-if(!m)return "";
-if(m.type==="image")return "صورة";
-if(m.type==="voice")return "رسالة صوتية";
-if(m.deleted)return "اتحذفت الرسالة";
-return m.text
+db.coll
