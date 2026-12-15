@@ -3223,5 +3223,42 @@ return prevBadge(p);
 }
 })();
 </script>
+  <style>
+/* إصلاح حسابي: يختفي من باقي التبويبات، والصورة والاسم في التلت الأول */
+#mainScr:not(.profOn) #tab-profile{display:none!important}
+#mainScr.profOn #tab-profile{display:flex!important;flex-direction:column;
+overflow:hidden!important;padding:0!important;min-height:0}
+#tab-profile #coverBox{height:150px!important;width:100%!important;
+margin:0!important;border-radius:0!important}
+#tab-profile .profileTop{margin-top:-40px!important;padding-bottom:8px}
+#tab-profile .profileTop .ava{width:84px!important;height:84px!important}
+#profFixed{flex:0 0 auto}
+#profScroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:110px}
+</style>
+<script>
+(function(){
+if(window._profTabFix)return;window._profTabFix=1;
+
+/* علامة على الشاشة الرئيسية تقول التبويب الحالي حسابي ولا لأ */
+var prevShow=window.showTab;
+window.showTab=function(t){
+prevShow(t);
+document.getElementById("mainScr")
+.classList.toggle("profOn",t==="profile");
+if(t==="profile")document.getElementById("tab-profile").style.display="flex";
+};
+document.getElementById("mainScr")
+.classList.toggle("profOn",window.currentTab==="profile");
+
+/* إطار المالك من العلم العام بدل البريد الممسوح */
+var prevAva=window.avatarHTML;
+window.avatarHTML=function(p,size){
+var html=prevAva(p,size);
+if(p&&p.isOwnerFlag&&html.indexOf("ownerWrap")<0)
+return '<span class="ownerWrap">'+html+"</span>";
+return html;
+};
+})();
+</script>
 </body>
 </html>
