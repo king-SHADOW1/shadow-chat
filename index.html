@@ -1690,5 +1690,280 @@ await db.collection("chats").doc(curChat.id).delete()
 .catch(()=>toast("تعذر الحذف"));
 closeSheet();closeChat();toast("اتحذفت")}
 </script>
+<script>
+"use strict";
+/* دفعة تعديلات 1: بحث، صوت، حالات */
+(function(){
+const st=document.createElement("style");
+st.textContent=
+"#statusView .prog{display:flex;gap:4px;background:none;overflow:visible}"
++"#statusView .prog i{flex:1;background:rgba(255,255,255,.3);position:relative;overflow:hidden}"
++"#statusView .prog i b{position:absolute;inset:0;background:#fff;width:0;display:block}"
++"#statusStage{position:relative;flex:1;min-height:0;display:flex}"
++"#statusStage img{flex:1;min-height:0;width:100%;object-fit:contain}"
++".capPill{position:absolute;transform:translate(-50%,-50%);max-width:82%;"
++"background:rgba(0,0,0,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);"
++"border-radius:16px;padding:7px 14px;font-size:14px;font-weight:700;text-align:center;"
++"white-space:pre-wrap;word-break:break-word}"
++"#statusFoot{display:flex;align-items:center;gap:10px;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}"
++"#statusFoot button{font-size:22px;line-height:1}"
++"#statusFoot .grow{flex:1}"
++".statusItem .ring img{width:50px;height:50px;border-radius:50%;object-fit:cover;display:block}"
++"#stEdit{position:fixed;inset:0;z-index:130;background:#000;display:none;flex-direction:column}"
++"#stEdit.on{display:flex}"
++"#stEdit .bar{display:flex;align-items:center;gap:8px;padding:14px}"
++"#stEdit .bar .grow{flex:1}"
++"#stStage{position:relative;flex:1;min-height:0;display:flex;touch-action:none}"
++"#stStage img{flex:1;min-height:0;width:100%;object-fit:contain}"
++"#stCap{cursor:grab}"
++"#stCap:empty{display:none}";
+document.head.appendChild(st);
+
+/* 1) البحث يقفل لوحده */
+window.closeSearch=function(){
+const w=$("searchWrap");
+if(!w.classList.contains("on"))return;
+w.classList.remove("on");searchQ="";$("searchInput").value="";
+renderChats();renderChannels()};
+window.toggleSearch=function(){
+const w=$("searchWrap");
+if(w.classList.contains("on"))return closeSearch();
+w.classList.add("on");$("searchInput").focus()};
+document.addEventListener("click",e=>{
+const w=$("searchWrap");
+if(!w.classList.contains("on"))return;
+if(e.target.closest("#searchWrap")||e.target.closest("#searchBtn"))return;
+closeSearch()});
+const _openChat=openChat;
+window.openChat=function(id){closeSearch();return _openChat(id)};
+
+/* 2) الصوت: إذن واضح ورسالة سبب لو فشل */
+window.toggleRecord=async function(){
+if(recorder&&recorder.state==="recording")return finishRecord();
+if(!curChat)return toast("افتح محادثة الأول");
+if(!window.isSecureContext||!navigator.mediaDevices)
+return toast("المايك محتاج رابط https آمن");
+toast("جاري طلب إذن المايك");
+let stream;
+try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+catch(e){
+if(e.name==="NotAllowedError")
+toast("الإذن اترفض، اسمح بالمايك من إعدادات المتصفح للموقع ده");
+else if(e.name==="NotFoundError")toast("مفيش مايك في الجهاز");
+else toast("تعذر فتح المايك: "+e.name);
+return}
+try{
+recChunks=[];recCancelled=false;
+const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"]
+.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+recorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+recorder.onstop=async()=>{
+stream.getTracks().forEach(t=>t.stop());
+clearInterval(recTimer);$("recBar").classList.remove("on");
+const mic=$("micBtn");if(mic)mic.classList.remove("rec");
+if(recCancelled)return;
+const dur=(Date.now()-recStart)/1000;
+if(dur<1)return toast("التسجيل قصير أوي، دوس واتكلم وبعدين دوس تاني للإرسال");
+const blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+if(blob.size>620000)return toast("التسجيل طويل أوي، خليه أقصر");
+const audio=await new Promise(res=>{
+const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(blob)});
+await sendMessage({type:"voice",audio:audio,dur:dur,text:""})};
+recorder.start();recStart=Date.now();
+$("recBar").classList.add("on");
+const mic=$("micBtn");if(mic)mic.classList.add("rec");
+$("recTime").textContent="0:00";
+toast("بيسجل، دوس على المايك تاني للإرسال");
+recTimer=setInterval(()=>{
+$("recTime").textContent=fmtDur((Date.now()-recStart)/1000);
+if(Date.now()-recStart>90000)finishRecord()},250);
+}catch(e){stream.getTracks().forEach(t=>t.stop());
+toast("المتصفح مش بيدعم التسجيل الصوتي")}};
+
+/* 3) الحالات */
+let myContacts=new Set(),contactsLoaded=false;
+async function loadMyContacts(){
+const snap=await db.collection("users").doc(me.uid)
+.collection("contacts").get().catch(()=>null);
+myContacts=new Set(snap?snap.docs.map(d=>d.id):[]);
+contactsLoaded=true;renderStatuses()}
+const _enterApp=enterApp;
+window.enterApp=function(){_enterApp();loadMyContacts()};
+
+window.renderStatuses=function(){
+const row=$("statusRow");if(!row||!myProfile)return;
+const visible=statuses.filter(s=>s.from===me.uid||myContacts.has(s.from));
+const byUser={};
+visible.forEach(s=>{(byUser[s.from]=byUser[s.from]||[]).push(s)});
+let html='<button class="statusItem" onclick="addStatus()">'
++'<span class="ring none">'+avatarHTML(myProfile,50)+"</span>"
++"<span>حالتك +</span></button>";
+Object.keys(byUser).forEach(uid=>{
+const list=byUser[uid].sort((a,b)=>a.at-b.at);
+const p=profiles[uid]||{name:"مستخدم"};
+const last=list[list.length-1];
+html+='<button class="statusItem" onclick="viewStatusUser(\''+uid+'\')">'
++'<span class="ring"><img src="'+last.img+'" alt=""></span>'
++"<span>"+esc(uid===me.uid?"حالتك ("+list.length+")":p.name)+"</span></button>"});
+row.innerHTML=html};
+
+let stList=[],stIdx=0;
+window.viewStatusUser=function(uid){
+stList=statuses.filter(s=>s.from===uid).sort((a,b)=>a.at-b.at);
+if(!stList.length)return;
+stIdx=0;showStatus()};
+window.viewStatus=function(id){
+const s=statuses.find(x=>x.id===id);
+if(s)viewStatusUser(s.from)};
+function statusFoot(s){
+let foot=document.getElementById("statusFoot");
+if(!foot){foot=document.createElement("div");foot.id="statusFoot";
+$("statusView").appendChild(foot)}
+if(s.from===me.uid){
+const views=s.views||[],hearts=s.hearts||[];
+foot.innerHTML='<button onclick="statusViewers()">👁 '+views.length+"</button>"
++'<span class="grow"></span><span>❤️ '+hearts.length+"</span>"
++'<button onclick="deleteMyStatus()" aria-label="حذف">🗑</button>'}
+else{
+const hearted=(s.hearts||[]).includes(me.uid);
+foot.innerHTML='<span class="grow"></span>'
++'<button onclick="toggleHeart()" style="opacity:'+(hearted?1:.45)+'">❤️</button>'}}
+function showStatus(){
+const s=stList[stIdx];if(!s)return closeStatus();
+const p=profiles[s.from]||{name:"مستخدم"};
+$("statusAva").innerHTML=avatarHTML(p,40);
+$("statusName").innerHTML=esc(p.name)+badge(p);
+$("statusTime").textContent=fmtTime(s.at);
+let stage=document.getElementById("statusStage");
+if(!stage){
+stage=document.createElement("div");stage.id="statusStage";
+const img=$("statusImg"),cap=$("statusCap");
+img.parentNode.insertBefore(stage,img);
+stage.appendChild(img);stage.appendChild(cap);
+cap.className="capPill";
+stage.onclick=e=>{
+const r=stage.getBoundingClientRect();
+if(e.clientX<r.left+r.width*.35)prevStatus();else nextStatus()}}
+$("statusImg").src=s.img;
+const cap=$("statusCap");
+cap.textContent=s.caption||"";
+cap.style.display=s.caption?"block":"none";
+cap.style.left=(s.capX!=null?s.capX:50)+"%";
+cap.style.top=(s.capY!=null?s.capY:18)+"%";
+$("statusProg").innerHTML=stList.map((x,i)=>
+"<i><b id='stBar"+i+"'></b></i>").join("");
+stList.forEach((x,i)=>{
+const b=$("stBar"+i);
+b.style.transition="none";
+b.style.width=i<stIdx?"100%":"0"});
+$("statusView").classList.add("on");
+statusFoot(s);
+if(s.from!==me.uid&&!(s.views||[]).includes(me.uid)){
+s.views=(s.views||[]).concat(me.uid);
+db.collection("statuses").doc(s.id)
+.update({views:FV.arrayUnion(me.uid)}).catch(()=>{})}
+clearTimeout(statusTimer);
+requestAnimationFrame(()=>{
+const b=$("stBar"+stIdx);
+if(b){b.style.transition="width 5s linear";b.style.width="100%"}});
+statusTimer=setTimeout(nextStatus,5000)}
+window.nextStatus=function(){
+if(stIdx<stList.length-1){stIdx++;showStatus()}else closeStatus()};
+window.prevStatus=function(){
+if(stIdx>0){stIdx--;showStatus()}else showStatus()};
+window.toggleHeart=async function(){
+const s=stList[stIdx];if(!s)return;
+const hearted=(s.hearts||[]).includes(me.uid);
+s.hearts=hearted?s.hearts.filter(u=>u!==me.uid)
+:(s.hearts||[]).concat(me.uid);
+statusFoot(s);
+await db.collection("statuses").doc(s.id).update({hearts:hearted
+?FV.arrayRemove(me.uid):FV.arrayUnion(me.uid)}).catch(()=>toast("تعذر التفاعل"))};
+window.deleteMyStatus=async function(){
+const s=stList[stIdx];if(!s)return;
+clearTimeout(statusTimer);
+if(!await askConfirm("حذف الحالة",
+"هتختفي من عند الكل دلوقتي.","حذف",true)){showStatus();return}
+await db.collection("statuses").doc(s.id).delete()
+.catch(()=>toast("تعذر الحذف"));
+statuses=statuses.filter(x=>x.id!==s.id);
+stList=stList.filter(x=>x.id!==s.id);
+toast("اتحذفت الحالة");
+if(stList.length){stIdx=Math.min(stIdx,stList.length-1);showStatus()}
+else{closeStatus();renderStatuses()}};
+window.statusViewers=async function(){
+const s=stList[stIdx];if(!s)return;
+clearTimeout(statusTimer);
+const views=s.views||[],hearts=s.hearts||[];
+let html="<h3>شافوها "+views.length+"</h3>";
+if(!views.length)html+="<div class='empty'>لسه محدش شافها</div>";
+for(const uid of views){
+const p=await getProfile(uid);
+html+='<div class="chatRow">'+avatarHTML(p,44)
++'<span class="mid"><span class="nm">'+esc(p.name)+badge(p)+"</span>"
++'<span class="last" dir="ltr" style="display:block;text-align:right">@'
++esc(p.username||"")+"</span></span>"
++(hearts.includes(uid)?'<span style="font-size:19px">❤️</span>':"")+"</div>"}
+html+='<button class="rowBtn" onclick="closeSheet();showStatusResume()">'
++"<span>رجوع للحالة</span></button>";
+openSheet(html)};
+window.showStatusResume=function(){showStatus()};
+
+/* شاشة تعديل الحالة قبل النشر، وتلغي مربع الشرح القديم */
+let editImg="",editCap="",capX=50,capY=18;
+function buildEditor(){
+if(document.getElementById("stEdit"))return;
+const d=document.createElement("div");d.id="stEdit";
+d.innerHTML='<div class="bar">'
++'<button class="iconBtn" onclick="closeStEdit()"><svg class="ic"><use href="#i-x"/></svg></button>'
++'<span class="grow"></span>'
++'<button class="chip" onclick="stAddText()">T نص</button>'
++'<button class="chip on" onclick="publishStatus()">نشر الحالة</button></div>'
++'<div id="stStage"><img id="stImg" alt="">'
++'<div id="stCap" class="capPill"></div></div>'
++'<div style="text-align:center;padding:10px;font-size:12px;color:#94a3b8">'
++"اسحب النص بإصبعك للمكان اللي يعجبك على الصورة</div>";
+document.body.appendChild(d);
+const cap=d.querySelector("#stCap"),stage=d.querySelector("#stStage");
+let drag=false;
+cap.addEventListener("pointerdown",e=>{drag=true;cap.setPointerCapture(e.pointerId)});
+cap.addEventListener("pointermove",e=>{
+if(!drag)return;
+const r=stage.getBoundingClientRect();
+capX=Math.min(88,Math.max(12,(e.clientX-r.left)/r.width*100));
+capY=Math.min(92,Math.max(8,(e.clientY-r.top)/r.height*100));
+cap.style.left=capX+"%";cap.style.top=capY+"%"});
+cap.addEventListener("pointerup",()=>drag=false)}
+window.closeStEdit=function(){$("stEdit").classList.remove("on")};
+window.stAddText=async function(){
+const t=await askText("نص على الصورة","اكتب النص، وبعدين اسحبه لمكانه",
+"النص","تمام");
+if(t===null)return;
+editCap=t;const cap=$("stCap");
+cap.textContent=t;cap.style.left=capX+"%";cap.style.top=capY+"%"};
+window.publishStatus=async function(){
+if(!editImg)return;
+await db.collection("statuses").add({from:me.uid,img:editImg,
+caption:editCap,capX:capX,capY:capY,views:[],hearts:[],
+at:Date.now()}).catch(()=>toast("تعذر نشر الحالة"));
+closeStEdit();toast("اتنشرت حالتك، هتختفي بعد 24 ساعة")};
+$("filePick").addEventListener("change",async e=>{
+if(pickMode!=="status")return;
+e.stopImmediatePropagation();
+const file=e.target.files[0];e.target.value="";
+if(!file)return;
+try{
+editImg=await compressImage(file,900,1200,.75);
+if(editImg.length>850000)return toast("الصورة كبيرة أوي، اختار أصغر");
+editCap="";capX=50;capY=18;
+buildEditor();
+$("stImg").src=editImg;
+const cap=$("stCap");cap.textContent="";
+cap.style.left="50%";cap.style.top="18%";
+$("stEdit").classList.add("on");
+}catch(err){toast("تعذر قراءة الصورة")}},true);
+})();
+</script>
 </body>
 </html>
