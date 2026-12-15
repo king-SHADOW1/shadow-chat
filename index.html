@@ -190,7 +190,18 @@ overflow:hidden;text-overflow:ellipsis}
 
 <div id="splash"><div>
 <div class="logo"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div>
-<h1>SHADOW</h1></div></div>
+<script>
+setTimeout(function(){
+var sp=document.getElementById("splash");
+if(!sp||sp.classList.contains("hide"))return;
+sp.classList.add("hide");
+if(!document.querySelector(".screen.on"))
+document.getElementById("authScr").classList.add("on");
+var t=document.getElementById("toast");
+if(t){t.textContent="الاتصال بـ Firebase اتأخر، اتأكد من النت وحدّث الصفحة";
+t.classList.add("on")}
+},5000);
+</script>
 <style>
 /* شاشة المحادثة */
 #chatScr{z-index:40;background:radial-gradient(800px 460px at 90% -10%,rgba(14,165,233,.18),transparent 60%),var(--bg)}
@@ -921,13 +932,4 @@ await db.collection("chats").doc(curChat.id)
 .update({members:FV.arrayUnion(me.uid)})
 .catch(()=>toast("تعذر الاشتراك"));
 curChat.members.push(me.uid);
-toast("اشتركت في القناة");updateComposer();updateChatSub()}
-function markRead(){
-if(!curChat||!curChat.members||!curChat.members.includes(me.uid))return;
-const upd={};upd["readBy."+me.uid]=Date.now();
-db.collection("chats").doc(curChat.id).update(upd).catch(()=>{})}
-function markSeen(){
-if(!curChat)return;
-msgDocs.forEach(m=>{
-if(m.from!==me.uid&&!(m.seenBy||[]).includes(me.uid)){
-db.coll
+toast("اشتركت في
