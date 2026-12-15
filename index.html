@@ -190,6 +190,7 @@ overflow:hidden;text-overflow:ellipsis}
 
 <div id="splash"><div>
 <div class="logo"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div>
+<h1>SHADOW</h1></div></div>
 <script>
 setTimeout(function(){
 var sp=document.getElementById("splash");
@@ -932,4 +933,844 @@ await db.collection("chats").doc(curChat.id)
 .update({members:FV.arrayUnion(me.uid)})
 .catch(()=>toast("تعذر الاشتراك"));
 curChat.members.push(me.uid);
-toast("اشتركت في
+toast("اشتركت في القناة");updateComposer();updateChatSub()}
+function markRead(){
+if(!curChat||!curChat.members||!curChat.members.includes(me.uid))return;
+const upd={};upd["readBy."+me.uid]=Date.now();
+db.collection("chats").doc(curChat.id).update(upd).catch(()=>{})}
+function markSeen(){
+if(!curChat)return;
+msgDocs.forEach(m=>{
+if(m.from!==me.uid&&!(m.seenBy||[]).includes(me.uid)){
+db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
+.update({seenBy:FV.arrayUnion(me.uid)}).catch(()=>{})}})}
+
+/* عرض الرسائل */
+function msgPreview(m){
+if(!m)return "";
+if(m.type==="image")return "صورة";
+if(m.type==="voice")return "رسالة صوتية";
+if(m.deleted)return "اتحذفت الرسالة";
+return m.text||""}
+function renderMsgs(){
+const box=$("msgs");
+const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+const visible=msgDocs.filter(m=>!(m.deletedFor||[]).includes(me.uid));
+if(!visible.length){
+box.innerHTML='<div class="empty">مفيش رسائل لسه<br>اكتب أول رسالة</div>';return}
+let html="",lastDay="";
+visible.forEach(m=>{
+const day=new Date(m.at||Date.now()).toDateString();
+if(day!==lastDay){lastDay=day;
+html+='<div class="daySep">'+fmtTime(m.at)+"</div>"}
+if(m.type==="system"){
+html+='<div class="sysMsg">'+esc(m.text||"")+"</div>";return}
+const mine=m.from===me.uid;
+const sender=profiles[m.from]||{name:"مستخدم"};
+html+='<div class="bubble '+(mine?"me":"other")+'" id="msg-'+m.id+'"'
++' onclick="msgMenu(\''+m.id+'\')">';
+if(!mine&&curChat.type!=="dm")
+html+='<div class="from">'+esc(sender.name)+badge(sender)+"</div>";
+if(m.replyTo)html+='<div class="quote"><b>'+esc(m.replyTo.name||"")
++"</b><span>"+esc(m.replyTo.text||"")+"</span></div>";
+if(m.deleted)html+='<i style="color:var(--sub)">اتحذفت الرسالة</i>';
+else if(m.type==="image"&&m.img)
+html+='<img class="ph" src="'+m.img+'" alt="">'
++(m.text?"<div>"+esc(m.text)+"</div>":"");
+else if(m.type==="voice"&&m.audio)html+=voiceHTML(m);
+else html+="<div>"+esc(m.text||"").replace(/\n/g,"<br>")+"</div>";
+const reacts=m.reactions||{};
+const rKeys=Object.keys(reacts).filter(k=>(reacts[k]||[]).length);
+if(rKeys.length)html+='<div class="reacts">'
++rKeys.map(k=>"<span>"+k+" "+reacts[k].length+"</span>").join("")+"</div>";
+const seen=mine&&(m.seenBy||[]).some(u=>u!==me.uid);
+html+='<div class="meta">'+(m.edited?"اتعدلت · ":"")
++new Date(m.at||Date.now()).toLocaleTimeString("ar-EG",
+{hour:"numeric",minute:"2-digit"})
++(mine?(seen?" ✓✓":" ✓"):"")+"</div></div>"});
+box.innerHTML=html;
+if(nearBottom)box.scrollTop=box.scrollHeight}
+function voiceHTML(m){
+const bars=[8,14,20,12,24,16,10,22,15,26,12,18,9,21,14,25,11,17,23,13,8,19,15,10];
+return '<div class="voice" onclick="event.stopPropagation()">'
++'<button class="play" id="play-'+m.id+'" onclick="toggleVoice(\''+m.id+'\')">'
++'<svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>'
++'<span class="wave" id="wave-'+m.id+'">'
++bars.map(h=>'<i style="height:'+h+'px"></i>').join("")+"</span>"
++"<time>"+fmtDur(m.dur||0)+"</time></div>"}
+function fmtDur(s){
+s=Math.round(s||0);
+return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+
+/* الإرسال */
+async function sendMessage(data){
+if(!curChat)return false;
+const at=Date.now();
+const msg=Object.assign({from:me.uid,at:at,seenBy:[me.uid],
+deletedFor:[],reactions:{}},data);
+if(replyTo)msg.replyTo=replyTo;
+const ref=await db.collection("chats").doc(curChat.id)
+.collection("messages").add(msg).catch(()=>null);
+if(!ref){toast("تعذر الإرسال، جرب تاني");return false}
+cancelReply();
+db.collection("chats").doc(curChat.id).update({
+lastText:msgPreview(msg),lastAt:at,lastFrom:me.uid}).catch(()=>{});
+return true}
+async function sendText(){
+const inp=$("msgInput");if(!inp)return;
+const text=inp.value.trim();if(!text)return;
+inp.value="";inp.style.height="auto";syncComposerBtns();
+hideMention();clearTyping();
+await sendMessage({type:"text",text:text})}
+function bindComposer(){
+const inp=$("msgInput");if(!inp||inp.dataset.bound)return;
+inp.dataset.bound="1";
+inp.addEventListener("input",()=>{
+inp.style.height="auto";
+inp.style.height=Math.min(inp.scrollHeight,120)+"px";
+syncComposerBtns();sendTyping();mentionCheck()});
+inp.addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendText()}})}
+function syncComposerBtns(){
+const inp=$("msgInput"),send=$("sendBtn"),mic=$("micBtn");
+if(!inp||!send||!mic)return;
+const has=inp.value.trim().length>0;
+send.hidden=!has;mic.hidden=has}
+bindComposer();
+function sendTyping(){
+if(!curChat||!curChat.members||!curChat.members.includes(me.uid))return;
+const now=Date.now();
+if(now-lastTypingWrite<2500)return;
+lastTypingWrite=now;
+const upd={};upd["typing."+me.uid]=now;
+db.collection("chats").doc(curChat.id).update(upd).catch(()=>{})}
+function clearTyping(){
+if(!curChat)return;
+const upd={};upd["typing."+me.uid]=0;
+db.collection("chats").doc(curChat.id).update(upd).catch(()=>{})}
+
+/* المنشن */
+function hideMention(){$("mentionBox").classList.remove("on")}
+async function mentionCheck(){
+const inp=$("msgInput"),box=$("mentionBox");
+if(!inp||!curChat||curChat.type==="dm"){hideMention();return}
+const v=inp.value,at=v.lastIndexOf("@");
+if(at<0){hideMention();return}
+const q=v.slice(at+1);
+if(q.includes(" ")||q.includes("\n")){hideMention();return}
+let html='<button class="rowBtn" onclick="pickMention(\'الكل\')">'
++'<span class="ava" style="width:34px;height:34px;font-size:14px">@</span>'
++"<span>الكل<small>تنبيه كل الأعضاء</small></span></button>";
+for(const uid of curChat.members){
+if(uid===me.uid)continue;
+const p=await getProfile(uid);
+if(q&&!(p.username||"").includes(q.toLowerCase())&&!p.name.includes(q))continue;
+html+='<button class="rowBtn" onclick="pickMention(\''
++esc(p.username||p.name)+'\')">'+avatarHTML(p,34)
++"<span>"+esc(p.name)+'<small dir="ltr" style="text-align:right">@'
++esc(p.username||"")+"</small></span></button>"}
+box.innerHTML=html;box.classList.add("on")}
+function pickMention(name){
+const inp=$("msgInput");
+inp.value=inp.value.slice(0,inp.value.lastIndexOf("@"))+"@"+name+" ";
+hideMention();inp.focus();syncComposerBtns()}
+
+/* قائمة الرسالة */
+function msgMenu(id){
+const m=msgDocs.find(x=>x.id===id);if(!m||m.deleted)return;
+msgCtx=m;
+const mine=m.from===me.uid;
+const canPin=curChat.admin===me.uid||isOwner()||curChat.type==="dm";
+let html='<div style="display:flex;gap:6px;justify-content:center;padding:4px 0 12px">'
++["❤️","😂","👍","😮","😢","🔥"].map(e=>
+'<button style="font-size:24px;padding:5px" onclick="reactMsg(\''+e+'\')">'
++e+"</button>").join("")+"</div>";
+html+='<button class="rowBtn" onclick="msgReply()"><svg class="ic"><use href="#i-reply"/></svg><span>رد</span></button>';
+if(m.type==="text"||m.text)
+html+='<button class="rowBtn" onclick="msgCopy()"><svg class="ic"><use href="#i-copy"/></svg><span>نسخ النص</span></button>';
+if(canPin)
+html+='<button class="rowBtn" onclick="msgPin()"><svg class="ic"><use href="#i-pin"/></svg><span>تثبيت</span></button>';
+html+='<button class="rowBtn" onclick="msgStar()"><svg class="ic"><use href="#i-star"/></svg><span>حفظ في المميزة</span></button>';
+if(mine&&m.type==="text")
+html+='<button class="rowBtn" onclick="msgEdit()"><svg class="ic"><use href="#i-pen"/></svg><span>تعديل</span></button>';
+if(!mine)
+html+='<button class="rowBtn" onclick="msgReport()"><svg class="ic"><use href="#i-flag"/></svg><span>إبلاغ</span></button>';
+html+='<button class="rowBtn danger" onclick="msgDeleteFor()"><svg class="ic"><use href="#i-trash"/></svg><span>حذف من عندي</span></button>';
+if(mine||curChat.admin===me.uid||isOwner())
+html+='<button class="rowBtn danger" onclick="msgDeleteAll()"><svg class="ic"><use href="#i-trash"/></svg><span>حذف عند الكل</span></button>';
+openSheet(html)}
+function msgReply(){
+const m=msgCtx;closeSheet();
+const sender=profiles[m.from]||{name:"مستخدم"};
+replyTo={id:m.id,name:m.from===me.uid?"إنت":sender.name,text:msgPreview(m)};
+$("replyName").textContent="الرد على "+replyTo.name;
+$("replyText").textContent=replyTo.text;
+$("replyBar").classList.add("on");
+const inp=$("msgInput");if(inp)inp.focus()}
+function cancelReply(){
+replyTo=null;
+const bar=$("replyBar");if(bar)bar.classList.remove("on")}
+async function msgCopy(){
+closeSheet();
+const text=msgCtx.text||"";
+try{await navigator.clipboard.writeText(text);toast("اتنسخ النص")}
+catch(e){
+const ta=document.createElement("textarea");
+ta.value=text;document.body.appendChild(ta);ta.select();
+document.execCommand("copy");ta.remove();toast("اتنسخ النص")}}
+async function msgPin(){
+const m=msgCtx;closeSheet();
+await db.collection("chats").doc(curChat.id).update({
+pinned:{id:m.id,text:msgPreview(m),from:m.from,at:Date.now()}})
+.catch(()=>toast("تعذر التثبيت"));
+toast("اتثبتت الرسالة")}
+async function unpinMsg(){
+await db.collection("chats").doc(curChat.id).update({pinned:null})
+.catch(()=>toast("تعذر إلغاء التثبيت"))}
+function renderPin(){
+const bar=$("pinBar");if(!bar||!curChat)return;
+if(curChat.pinned){
+$("pinText").textContent=curChat.pinned.text||"";
+bar.classList.add("on")}
+else bar.classList.remove("on")}
+function jumpPinned(){
+if(!curChat||!curChat.pinned)return;
+const el=$("msg-"+curChat.pinned.id);
+if(!el)return toast("الرسالة المثبتة أقدم من اللي محمل");
+el.scrollIntoView({behavior:"smooth",block:"center"});
+el.style.outline="2px solid var(--acc)";
+setTimeout(()=>el.style.outline="",1600)}
+async function msgStar(){
+const m=msgCtx;closeSheet();
+await db.collection("users").doc(me.uid).collection("starred").doc(m.id)
+.set({chatId:curChat.id,text:msgPreview(m),from:m.from,at:m.at,savedAt:Date.now()})
+.catch(()=>toast("تعذر الحفظ"));
+toast("اتحفظت في المميزة")}
+async function msgEdit(){
+const m=msgCtx;closeSheet();
+const text=await askText("تعديل الرسالة","","اكتب النص الجديد","حفظ");
+if(!text||text===m.text)return;
+await db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
+.update({text:text,edited:true}).catch(()=>toast("تعذر التعديل"))}
+async function msgDeleteFor(){
+const m=msgCtx;closeSheet();
+await db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
+.update({deletedFor:FV.arrayUnion(me.uid)}).catch(()=>toast("تعذر الحذف"));
+toast("اتحذفت من عندك")}
+async function msgDeleteAll(){
+const m=msgCtx;closeSheet();
+if(!await askConfirm("حذف عند الكل","الرسالة هتختفي من عند كل الأعضاء.","حذف",true))return;
+await db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
+.update({deleted:true,text:"",img:"",audio:""})
+.catch(()=>toast("تعذر الحذف"))}
+async function reactMsg(emoji){
+const m=msgCtx;closeSheet();
+const reactions=Object.assign({},m.reactions||{});
+const list=(reactions[emoji]||[]).slice();
+const i=list.indexOf(me.uid);
+if(i>=0)list.splice(i,1);else list.push(me.uid);
+reactions[emoji]=list;
+await db.collection("chats").doc(curChat.id).collection("messages").doc(m.id)
+.update({reactions:reactions}).catch(()=>toast("تعذر التفاعل"))}
+async function msgReport(){
+const m=msgCtx;closeSheet();
+const reason=await askText("الإبلاغ عن الرسالة",
+"اكتب سبب البلاغ، وهيوصل لإدارة التطبيق مع نص الرسالة.","سبب البلاغ","إرسال البلاغ");
+if(!reason)return;
+await db.collection("reports").add({from:me.uid,target:m.from,
+chatId:curChat.id,msgId:m.id,msgText:msgPreview(m),
+reason:reason,at:Date.now()}).catch(()=>toast("تعذر الإرسال"));
+toast("أُرسل البلاغ، شكرًا لك")}
+async function systemMsg(text){
+if(!curChat)return;
+await db.collection("chats").doc(curChat.id).collection("messages")
+.add({type:"system",text:text,from:me.uid,at:Date.now(),
+seenBy:[me.uid],deletedFor:[],reactions:{}}).catch(()=>{})}
+</script>
+<script>
+"use strict";
+/* ضغط الصور قبل الحفظ عشان متعديش حد فايربيز */
+let pickMode="chat";
+function pickImage(){pickMode="chat";$("filePick").click()}
+function compressImage(file,maxW,maxH,quality){
+return new Promise((res,rej)=>{
+const img=new Image();
+const url=URL.createObjectURL(file);
+img.onload=()=>{
+URL.revokeObjectURL(url);
+let w=img.width,h=img.height;
+const scale=Math.min(1,maxW/w,maxH/h);
+w=Math.round(w*scale);h=Math.round(h*scale);
+const cv=document.createElement("canvas");
+cv.width=w;cv.height=h;
+cv.getContext("2d").drawImage(img,0,0,w,h);
+res(cv.toDataURL("image/jpeg",quality))};
+img.onerror=rej;img.src=url})}
+$("filePick").addEventListener("change",async e=>{
+const file=e.target.files[0];e.target.value="";
+if(!file)return;
+try{
+if(pickMode==="chat"){
+if(!curChat)return;
+const img=await compressImage(file,900,900,.72);
+if(img.length>850000)return toast("الصورة كبيرة أوي، اختار أصغر");
+await sendMessage({type:"image",img:img,text:""})}
+else if(pickMode==="avatar"){
+const img=await compressImage(file,400,400,.8);
+await saveProfileField("photo",img,"اتغيرت صورتك")}
+else if(pickMode==="cover"){
+const img=await compressImage(file,1000,420,.75);
+if(img.length>850000)return toast("صورة البنر كبيرة أوي، اختار أصغر");
+await saveProfileField("cover",img,"اتغير البنر")}
+else if(pickMode==="status"){
+const img=await compressImage(file,900,1200,.75);
+if(img.length>850000)return toast("الصورة كبيرة أوي، اختار أصغر");
+const cap=await askText("حالة جديدة","اكتب شرح للحالة أو سيبه فاضي واختر نشر",
+"شرح الحالة","نشر");
+if(cap===null)return;
+await db.collection("statuses").add({from:me.uid,img:img,
+caption:cap,at:Date.now()}).catch(()=>toast("تعذر نشر الحالة"));
+toast("اتنشرت حالتك")}
+}catch(err){toast("تعذر قراءة الصورة")}});
+async function saveProfileField(field,value,okMsg){
+await db.collection("users").doc(me.uid).update({[field]:value})
+.then(()=>{myProfile[field]=value;profiles[me.uid]=myProfile;
+toast(okMsg);renderProfile()})
+.catch(()=>toast("تعذر الحفظ، جرب صورة أصغر"))}
+
+/* التسجيل الصوتي */
+let recorder=null,recChunks=[],recStart=0,recTimer=null,recCancelled=false;
+async function toggleRecord(){
+if(recorder&&recorder.state==="recording")return finishRecord();
+if(!curChat)return toast("افتح محادثة الأول");
+if(!window.isSecureContext||!navigator.mediaDevices)
+return toast("المايك محتاج رابط https آمن");
+if(navigator.permissions){
+const p=await navigator.permissions.query({name:"microphone"})
+.catch(()=>null);
+if(p&&p.state==="denied")
+return toast("إذن المايك ممنوع، اسمح بيه من إعدادات المتصفح للموقع ده")}
+try{
+const stream=await Promise.race([
+navigator.mediaDevices.getUserMedia({audio:true}),
+new Promise((_,rej)=>setTimeout(()=>rej({name:"Timeout"}),8000))]);
+recChunks=[];recCancelled=false;
+recorder=new MediaRecorder(stream);
+recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+recorder.onstop=async()=>{
+stream.getTracks().forEach(t=>t.stop());
+clearInterval(recTimer);$("recBar").classList.remove("on");
+const mic=$("micBtn");if(mic)mic.classList.remove("rec");
+if(recCancelled)return;
+const dur=(Date.now()-recStart)/1000;
+if(dur<1)return toast("التسجيل قصير أوي");
+const blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+if(blob.size>620000)return toast("التسجيل طويل أوي، خليه أقصر");
+const audio=await new Promise(res=>{
+const r=new FileReader();
+r.onload=()=>res(r.result);r.readAsDataURL(blob)});
+await sendMessage({type:"voice",audio:audio,dur:dur,text:""})};
+recorder.start();recStart=Date.now();
+$("recBar").classList.add("on");
+const mic=$("micBtn");if(mic)mic.classList.add("rec");
+$("recTime").textContent="0:00";
+recTimer=setInterval(()=>{
+$("recTime").textContent=fmtDur((Date.now()-recStart)/1000);
+if(Date.now()-recStart>90000)finishRecord()},250);
+}catch(e){
+if(e.name==="NotAllowedError")
+toast("الإذن اترفض، اسمح بالمايك من إعدادات المتصفح للموقع ده");
+else if(e.name==="NotFoundError")toast("مفيش مايك في الجهاز");
+else if(e.name==="Timeout")
+toast("طلب الإذن معلق، اقفل التطبيق وافتحه من المتصفح نفسه");
+else toast("تعذر فتح المايك: "+e.name)}} 
+function finishRecord(){
+if(recorder&&recorder.state==="recording")recorder.stop()}
+function cancelRecord(){
+recCancelled=true;finishRecord();toast("اتلغى التسجيل")}
+let playingAudio=null,playingId=null,playTimer=null;
+function toggleVoice(id){
+const m=msgDocs.find(x=>x.id===id);if(!m||!m.audio)return;
+if(playingId===id&&playingAudio){
+if(playingAudio.paused)playingAudio.play();
+else playingAudio.pause();
+return}
+if(playingAudio){playingAudio.pause();resetVoiceUI(playingId)}
+playingAudio=new Audio(m.audio);playingId=id;
+playingAudio.play().catch(()=>toast("تعذر تشغيل الصوت"));
+playingAudio.onended=()=>{resetVoiceUI(id);playingId=null;playingAudio=null};
+clearInterval(playTimer);
+playTimer=setInterval(()=>{
+if(!playingAudio||playingId!==id)return;
+const btn=$("play-"+id),wave=$("wave-"+id);
+if(btn)btn.innerHTML='<svg viewBox="0 0 24 24"><use href="#i-'
++(playingAudio.paused?"play":"pause")+'"/></svg>';
+if(wave&&playingAudio.duration){
+const ratio=playingAudio.currentTime/playingAudio.duration;
+const bars=wave.querySelectorAll("i");
+bars.forEach((b,i)=>b.classList.toggle("on",i/bars.length<=ratio))}},200)}
+function resetVoiceUI(id){
+const btn=$("play-"+id),wave=$("wave-"+id);
+if(btn)btn.innerHTML='<svg viewBox="0 0 24 24"><use href="#i-play"/></svg>';
+if(wave)wave.querySelectorAll("i").forEach(b=>b.classList.remove("on"))}
+
+/* الحالة */
+let statuses=[],unsubStatuses=null,statusTimer=null;
+function listenStatuses(){
+if(unsubStatuses)unsubStatuses();
+unsubStatuses=db.collection("statuses")
+.where("at",">",Date.now()-86400000)
+.onSnapshot(async snap=>{
+statuses=snap.docs.map(d=>Object.assign({id:d.id},d.data()))
+.sort((a,b)=>b.at-a.at);
+for(const s of statuses)if(!profiles[s.from])await getProfile(s.from);
+renderStatuses()},()=>{})}
+function renderStatuses(){
+const row=$("statusRow");if(!row)return;
+const byUser={};
+statuses.forEach(s=>{if(!byUser[s.from])byUser[s.from]=s});
+let html='<button class="statusItem" onclick="addStatus()">'
++'<span class="ring none">'+avatarHTML(myProfile,50)+"</span>"
++"<span>حالتك +</span></button>";
+Object.values(byUser).forEach(s=>{
+const p=profiles[s.from]||{name:"مستخدم"};
+html+='<button class="statusItem" onclick="viewStatus(\''+s.id+'\')">'
++'<span class="ring">'+avatarHTML(p,50)+"</span>"
++"<span>"+esc(s.from===me.uid?"حالتك":p.name)+"</span></button>"});
+row.innerHTML=html}
+function addStatus(){pickMode="status";$("filePick").click()}
+function viewStatus(id){
+const s=statuses.find(x=>x.id===id);if(!s)return;
+const p=profiles[s.from]||{name:"مستخدم"};
+$("statusAva").innerHTML=avatarHTML(p,40);
+$("statusName").innerHTML=esc(p.name)+badge(p);
+$("statusTime").textContent=fmtTime(s.at);
+$("statusImg").src=s.img;
+$("statusCap").textContent=s.caption||"";
+$("statusView").classList.add("on");
+const prog=$("statusProg");
+prog.style.transition="none";prog.style.width="0";
+requestAnimationFrame(()=>{
+prog.style.transition="width 5s linear";prog.style.width="100%"});
+clearTimeout(statusTimer);
+statusTimer=setTimeout(closeStatus,5000);
+$("statusImg").onclick=()=>{
+if(s.from===me.uid)statusMenu(s.id);else closeStatus()}}
+function closeStatus(){
+clearTimeout(statusTimer);
+$("statusView").classList.remove("on")}
+async function statusMenu(id){
+closeStatus();
+if(!await askConfirm("حذف الحالة","حالتك هتتشال دلوقتي.","حذف",true))return;
+await db.collection("statuses").doc(id).delete()
+.catch(()=>toast("تعذر الحذف"));
+toast("اتحذفت الحالة")}
+
+/* حسابي: الصورة والاسم في التلت الأول */
+function genderText(g){
+return g==="male"?"ذكر":g==="female"?"أنثى":""}
+function renderProfile(){
+if(!myProfile)return;
+const p=myProfile;
+$("profFixed").innerHTML=
+'<div id="coverBox">'
++(p.cover?'<img src="'+p.cover+'" alt="">':"")
++'<button class="iconBtn" style="position:absolute;bottom:10px;inset-inline-end:12px"'
++' onclick="changeCover()" aria-label="تغيير البنر">'
++'<svg class="ic"><use href="#i-cam"/></svg></button></div>'
++'<div class="profileTop">'
++'<button onclick="changeAvatar()" aria-label="تغيير الصورة">'
++avatarHTML(p,84)+"</button>"
++'<div class="nm">'+esc(p.name)+badge(p)+"</div>"
++'<div class="last" dir="ltr">@'+esc(p.username||"")+"</div>"
++(p.bio?'<div style="font-size:13px;margin-top:5px">'+esc(p.bio)+"</div>":"")
++(genderText(p.gender)?'<div class="last" style="margin-top:3px">'
++genderText(p.gender)+"</div>":"")
++"</div>";
+$("profScroll").innerHTML=
+'<div class="setGroup">تعديل حسابي</div><div class="card glass">'
++'<button class="rowBtn" onclick="editName()"><svg class="ic"><use href="#i-pen"/></svg>'
++"<span>الاسم<small>"+esc(p.name)+"</small></span></button>"
++'<button class="rowBtn" onclick="editBio()"><svg class="ic"><use href="#i-info"/></svg>'
++"<span>النبذة<small>"+esc(p.bio||"مش مكتوبة")+"</small></span></button>"
++'<button class="rowBtn" onclick="editUsername()"><svg class="ic"><use href="#i-at"/></svg>'
++'<span>اسم المستخدم<small dir="ltr" style="text-align:right">@'
++esc(p.username||"")+"</small></span></button>"
++'<button class="rowBtn" onclick="changeAvatar()"><svg class="ic"><use href="#i-cam"/></svg>'
++"<span>الصورة الشخصية</span></button>"
++'<button class="rowBtn" onclick="changeCover()"><svg class="ic"><use href="#i-cam"/></svg>'
++"<span>صورة البنر</span></button></div>"
++'<div class="setGroup">النوع اللي يبان في ملفي</div>'
++'<div class="card glass"><div class="seg glass" style="margin:6px">'
++'<button class="'+(!p.gender?"on":"")+'" onclick="setGender(\'\')">عدم العرض</button>'
++'<button class="'+(p.gender==="male"?"on":"")+'" onclick="setGender(\'male\')">ذكر</button>'
++'<button class="'+(p.gender==="female"?"on":"")+'" onclick="setGender(\'female\')">أنثى</button>'
++"</div></div>"
++'<div class="setGroup">حاجاتي</div><div class="card glass">'
++'<button class="rowBtn" onclick="openStarred()"><svg class="ic"><use href="#i-star"/></svg>'
++"<span>الرسائل المميزة</span></button>"
++'<button class="rowBtn" onclick="openContacts()"><svg class="ic"><use href="#i-users"/></svg>'
++"<span>جهات الاتصال</span></button>"
++'<button class="rowBtn" onclick="addStatus()"><svg class="ic"><use href="#i-plus"/></svg>'
++"<span>إضافة حالة صورة</span></button></div>"
++'<div style="height:14px"></div>'}
+function changeAvatar(){pickMode="avatar";$("filePick").click()}
+function changeCover(){pickMode="cover";$("filePick").click()}
+async function editName(){
+const name=await askText("تغيير الاسم","","الاسم الجديد","حفظ");
+if(name)saveProfileField("name",name,"اتغير الاسم")}
+async function editBio(){
+const bio=await askText("النبذة","اكتب سطر عنك يبان في ملفك","النبذة","حفظ");
+if(bio!==null)saveProfileField("bio",bio,"اتحفظت النبذة")}
+async function editUsername(){
+const raw=await askText("اسم المستخدم",
+"حروف إنجليزي وأرقام و_ و. من 3 لـ 20","username","حفظ");
+if(!raw)return;
+const username=raw.trim().toLowerCase().replace(/^@/,"");
+if(!/^[a-z0-9_.]{3,20}$/.test(username))return toast("صيغة اليوزر غلط");
+if(username===myProfile.username)return;
+const taken=await db.collection("users").where("username","==",username)
+.limit(1).get().catch(()=>null);
+if(taken&&!taken.empty)return toast("اليوزر ده مستخدم");
+saveProfileField("username",username,"اتغير اليوزر")}
+async function setGender(g){
+await saveProfileField("gender",g,
+g?"هيبان في ملفك: "+genderText(g):"مش هيبان النوع في ملفك")}
+async function openStarred(){
+openSheet("<h3>الرسائل المميزة</h3><div class='empty'>جاري التحميل</div>");
+const snap=await db.collection("users").doc(me.uid).collection("starred")
+.orderBy("savedAt","desc").limit(50).get().catch(()=>null);
+if(!snap||snap.empty)
+return openSheet("<h3>الرسائل المميزة</h3><div class='empty'>مفيش رسائل محفوظة لسه</div>");
+let html="<h3>الرسائل المميزة</h3>";
+snap.docs.forEach(d=>{
+const s=d.data();
+html+='<div class="chatRow"><span class="mid">'
++'<span style="display:block;font-size:14px">'+esc(s.text||"")+"</span>"
++'<span class="last">'+fmtTime(s.at)+"</span></span>"
++'<button class="chip" onclick="unstar(\''+d.id+'\')">حذف</button></div>'});
+openSheet(html)}
+async function unstar(id){
+await db.collection("users").doc(me.uid).collection("starred").doc(id)
+.delete().catch(()=>{});
+openStarred()}
+
+/* ملف أي شخص */
+async function viewProfile(uid){
+const p=await getProfile(uid);
+const fresh=await db.collection("users").doc(uid).get().catch(()=>null);
+const prof=fresh&&fresh.exists?Object.assign({uid:uid},fresh.data()):p;
+profiles[uid]=prof;
+let html='<div style="margin:-10px -14px 0;border-radius:26px 26px 0 0;overflow:hidden">'
++'<div style="height:130px;background:linear-gradient(140deg,#0c4a6e,#082f49 60%,#0ea5e9)">'
++(prof.cover?'<img src="'+prof.cover+'" style="width:100%;height:100%;object-fit:cover" alt="">':"")
++"</div></div>"
++'<div class="profileTop" style="margin-top:-40px">'
++avatarHTML(prof,80)
++'<div class="nm">'+esc(prof.name)+badge(prof)+"</div>"
++'<div class="last" dir="ltr">@'+esc(prof.username||"")+"</div>"
++'<div class="last" style="margin-top:3px">'+lastSeenText(prof)
++(genderText(prof.gender)?" · "+genderText(prof.gender):"")+"</div>"
++(prof.bio?'<div style="font-size:13px;margin-top:6px">'+esc(prof.bio)+"</div>":"")
++"</div>";
+if(uid!==me.uid){
+html+='<div class="sheetBtns">'
++'<button class="btn" onclick="contactDm(\''+uid+'\')">مراسلة</button>'
++'<button class="btn ghost" onclick="saveContactById(\''+uid+'\')">حفظ في جهات الاتصال</button></div>'
++'<button class="rowBtn" onclick="reportUser(\''+uid+'\')">'
++'<svg class="ic"><use href="#i-flag"/></svg><span>الإبلاغ عن هذا المستخدم</span></button>';
+if(isOwner())
+html+='<button class="rowBtn danger" onclick="banUser(\''+uid+'\')">'
++'<svg class="ic"><use href="#i-ban"/></svg><span>حظر هذا المستخدم</span></button>'}
+html+='<button class="rowBtn" onclick="closeSheet()">'
++'<svg class="ic"><use href="#i-x"/></svg><span>إغلاق</span></button>';
+openSheet(html)}
+async function saveContactById(uid){
+await db.collection("users").doc(me.uid).collection("contacts").doc(uid)
+.set({uid:uid,addedAt:Date.now()})
+.then(()=>toast("اتحفظ في جهات الاتصال"))
+.catch(()=>toast("تعذر الحفظ"))}
+async function reportUser(uid){
+closeSheet();
+const reason=await askText("الإبلاغ عن مستخدم",
+"اكتب سبب البلاغ وهيوصل لإدارة التطبيق.","سبب البلاغ","إرسال البلاغ");
+if(!reason)return;
+await db.collection("reports").add({from:me.uid,target:uid,
+chatId:curChat?curChat.id:"",msgId:"",msgText:"",
+reason:reason,at:Date.now()}).catch(()=>toast("تعذر الإرسال"));
+toast("أُرسل البلاغ، شكرًا لك")}
+async function banUser(uid){
+closeSheet();
+const reason=await askText("حظر مستخدم","اكتب سبب الحظر","السبب","حظر");
+if(!reason)return;
+await db.collection("bans").doc(uid)
+.set({reason:reason,until:null,at:Date.now(),by:me.uid})
+.catch(()=>toast("تعذر الحظر"));
+toast("اتحظر المستخدم")}
+</script>
+<script>
+"use strict";
+/* إعدادات محلية */
+const prefs=Object.assign({enterSend:true,fontSize:14.5},
+JSON.parse(localStorage.getItem("shadowPrefs")||"{}"));
+function savePrefs(){
+localStorage.setItem("shadowPrefs",JSON.stringify(prefs));
+document.documentElement.style.setProperty("--msgFont",prefs.fontSize+"px")}
+savePrefs();
+let settingsPage="home";
+function setRow(icon,title,sub,onclick,end){
+return '<button class="rowBtn" onclick="'+onclick+'">'
++'<svg class="ic"><use href="#i-'+icon+'"/></svg>'
++"<span>"+title+(sub?"<small>"+sub+"</small>":"")+"</span>"
++(end?'<span class="end">'+end+"</span>":"")+"</button>"}
+function switchHTML(on,onclick){
+return '<span class="switch'+(on?" on":"")+'" onclick="event.stopPropagation();'
++onclick+'"></span>'}
+function renderSettings(){
+const p=myProfile;if(!p)return;
+const box=$("settingsBody");
+if(settingsPage==="home"){
+box.innerHTML=
+'<button class="chatRow" style="margin-top:4px" onclick="showTab(\'profile\')">'
++avatarHTML(p,54)
++'<span class="mid"><span class="nm">'+esc(p.name)+badge(p)+"</span>"
++'<span class="last" dir="ltr" style="display:block;text-align:right">@'
++esc(p.username||"")+"</span></span></button>"
++'<div class="setGroup">الإعدادات</div><div class="card glass">'
++setRow("user","الحساب","الاسم واليوزر والنبذة والنوع","openSettingsPage('account')")
++setRow("chat","إعدادات المحادثات","الإرسال بزر الإدخال وحجم الخط","openSettingsPage('chats')")
++setRow("shield","الخصوصية والأمان","آخر ظهور وكلمة المرور","openSettingsPage('privacy')")
++setRow("bell","الإشعارات","إذن إشعارات المتصفح","openSettingsPage('notify')")
++setRow("db","البيانات والتخزين","مسح البيانات المؤقتة","openSettingsPage('data')")
++"</div>"
++'<div class="setGroup">عام</div><div class="card glass">'
++setRow("users","جهات الاتصال","","openContacts()")
++setRow("star","الرسائل المميزة","","openStarred()")
++setRow("info","عن SHADOW","الإصدار 2.0","aboutApp()")
++"</div>"
++'<div style="height:12px"></div><div class="card glass">'
++setRow("out","تسجيل الخروج","","doLogout()")
++"</div><div style='height:14px'></div>";
+return}
+const back='<button class="rowBtn" onclick="openSettingsPage(\'home\')">'
++'<svg class="ic"><use href="#i-back"/></svg><span>رجوع للإعدادات</span></button>';
+if(settingsPage==="account"){
+box.innerHTML=back+'<div class="setGroup">الحساب</div><div class="card glass">'
++setRow("pen","الاسم",esc(p.name),"editName()")
++setRow("at","اسم المستخدم","@"+esc(p.username||""),"editUsername()")
++setRow("info","النبذة",esc(p.bio||"مش مكتوبة"),"editBio()")
++setRow("cam","الصورة الشخصية","","changeAvatar()")
++setRow("cam","صورة البنر","","changeCover()")
++"</div>"
++'<div class="setGroup">النوع اللي يبان في ملفي</div>'
++'<div class="card glass"><div class="seg glass" style="margin:6px">'
++'<button class="'+(!p.gender?"on":"")+'" onclick="setGender(\'\')">عدم العرض</button>'
++'<button class="'+(p.gender==="male"?"on":"")+'" onclick="setGender(\'male\')">ذكر</button>'
++'<button class="'+(p.gender==="female"?"on":"")+'" onclick="setGender(\'female\')">أنثى</button>'
++"</div></div>"}
+else if(settingsPage==="chats"){
+box.innerHTML=back+'<div class="setGroup">إعدادات المحادثات</div><div class="card glass">'
++'<div class="rowBtn"><svg class="ic"><use href="#i-send"/></svg>'
++"<span>الإرسال بزر الإدخال<small>لو مقفول، الإدخال يعمل سطر جديد</small></span>"
++'<span class="end">'+switchHTML(prefs.enterSend,"toggleEnterSend()")+"</span></div>"
++'<div class="rowBtn"><svg class="ic"><use href="#i-pen"/></svg>'
++"<span>حجم خط الرسائل<small>"+prefs.fontSize+"</small></span>"
++'<span class="end"><button class="chip" onclick="fontStep(-1)">أ-</button> '
++'<button class="chip" onclick="fontStep(1)">أ+</button></span></div>'
++"</div>"}
+else if(settingsPage==="privacy"){
+box.innerHTML=back+'<div class="setGroup">الخصوصية والأمان</div><div class="card glass">'
++'<div class="rowBtn"><svg class="ic"><use href="#i-eye"/></svg>'
++"<span>إخفاء آخر ظهور<small>محدش هيشوف إنت متصل ولا آخر ظهورك</small></span>"
++'<span class="end">'+switchHTML(!!p.hideLastSeen,"toggleHideSeen()")+"</span></div>"
++setRow("key","تغيير كلمة المرور","يصلك رابط التغيير على بريدك","changePass()")
++setRow("shield","حسابي","البريد مش بيبان لحد، محفوظ في مكان خاص","toast('بريدك مش ظاهر لأي مستخدم')")
++"</div>"}
+else if(settingsPage==="notify"){
+const perm=("Notification" in window)?Notification.permission:"unsupported";
+const label={granted:"مفعلة",denied:"مرفوضة من المتصفح",
+default:"لسه مطلبتهاش",unsupported:"المتصفح مش بيدعمها"}[perm];
+box.innerHTML=back+'<div class="setGroup">الإشعارات</div><div class="card glass">'
++setRow("bell","إشعارات المتصفح",label,"askNotify()")
++"</div><p class='desc' style='padding:10px 18px'>الإشعارات بتشتغل والتطبيق مفتوح في المتصفح. الإشعارات والتطبيق مقفول محتاجة خدمة إشعارات خارجية، دي خطوة جاية لوحدها.</p>"}
+else if(settingsPage==="data"){
+box.innerHTML=back+'<div class="setGroup">البيانات والتخزين</div><div class="card glass">'
++setRow("db","مسح البيانات المؤقتة","إعدادات محلية بس، محادثاتك مش هتتمسح","clearLocal()")
++"</div>"}}
+function openSettingsPage(page){settingsPage=page;renderSettings()}
+function toggleEnterSend(){
+prefs.enterSend=!prefs.enterSend;savePrefs();renderSettings()}
+function fontStep(d){
+prefs.fontSize=Math.min(19,Math.max(12.5,prefs.fontSize+d*.5));
+savePrefs();renderSettings();
+const st=document.getElementById("fontStyle")||document.createElement("style");
+st.id="fontStyle";st.textContent=".bubble{font-size:"+prefs.fontSize+"px}";
+document.head.appendChild(st)}
+async function toggleHideSeen(){
+const next=!myProfile.hideLastSeen;
+await db.collection("users").doc(me.uid).collection("private").doc("data")
+.set({hideLastSeen:next,email:me.email},{merge:true})
+.catch(()=>toast("تعذر الحفظ"));
+myProfile.hideLastSeen=next;presence();renderSettings();
+toast(next?"اتخفى آخر ظهورك":"بقى آخر ظهورك باين")}
+async function changePass(){
+try{await auth.sendPasswordResetEmail(me.email);
+toast("اتبعت رابط تغيير كلمة المرور لبريدك")}
+catch(e){toast("تعذر الإرسال، جرب تاني")}}
+async function askNotify(){
+if(!("Notification" in window))return toast("المتصفح مش بيدعم الإشعارات");
+const r=await Notification.requestPermission();
+renderSettings();
+toast(r==="granted"?"اتفعّلت الإشعارات":"الإشعارات مش مفعلة")}
+function clearLocal(){
+localStorage.removeItem("shadowPrefs");
+toast("اتمسحت البيانات المؤقتة")}
+function aboutApp(){
+openSheet("<h3>SHADOW</h3><p class='desc'>تطبيق محادثات خاص، الإصدار 2.0.<br>"
++"النسخة النضيفة: كل ميزة مرة واحدة، من غير كتل ملزوقة.</p>"
++'<button class="rowBtn" onclick="closeSheet()"><span>إغلاق</span></button>')}
+async function doLogout(){
+if(!await askConfirm("تسجيل الخروج","هتخرج من حسابك على الجهاز ده.","خروج",true))return;
+closeChat();settingsPage="home";
+await auth.signOut()}
+
+/* معلومات المحادثة والمجموعة والقناة */
+async function chatInfo(){
+if(!curChat)return;
+if(curChat.type==="dm")return viewProfile(curChat.other.uid);
+const c=curChat;
+const isAdmin=c.admin===me.uid;
+let membersHtml="";
+for(const uid of c.members){
+const p=await getProfile(uid);
+membersHtml+='<div class="chatRow">'
++'<button style="display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:right"'
++' onclick="viewProfile(\''+uid+'\')">'+avatarHTML(p,44)
++'<span class="mid"><span class="nm">'+esc(p.name)+badge(p)+"</span>"
++'<span class="last" dir="ltr" style="display:block;text-align:right">@'
++esc(p.username||"")+(c.admin===uid?" · المشرف":"")+"</span></span></button>"
++(isAdmin&&uid!==me.uid
+?'<button class="chip" style="color:var(--danger)" onclick="kickMember(\''
++uid+'\')">إخراج</button>':"")
++"</div>"}
+let html='<div style="text-align:center;padding-top:4px">'
++avatarHTML(c,80)
++'<div class="nm" style="justify-content:center;font-size:18px;margin-top:8px">'
++esc(c.name||"")+"</div>"
++'<div class="last">'+c.members.length
++(c.type==="group"?" عضو":" مشترك")+"</div>"
++(c.desc?'<div style="font-size:13px;margin-top:6px">'+esc(c.desc)+"</div>":"")
++"</div>";
+if(isAdmin){
+html+='<div class="setGroup">إدارة '+(c.type==="group"?"المجموعة":"القناة")
++'</div><div class="card glass" style="margin:0">'
++setRow("pen","تغيير الاسم","","renameRoom()")
++setRow("info","تغيير الوصف","","editRoomDesc()")
++setRow("plus","إضافة عضو باليوزر","","addMember()")
++'<div class="rowBtn"><svg class="ic"><use href="#i-chat"/></svg>'
++"<span>الأعضاء يقدروا يكتبوا</span>"
++'<span class="end">'+switchHTML(c.membersWrite!==false,"toggleMembersWrite()")
++"</span></div>"
++(c.type==="channel"
+?'<div class="rowBtn"><svg class="ic"><use href="#i-shield"/></svg>'
++"<span>الاشتراك بموافقة المشرف</span>"
++'<span class="end">'+switchHTML(!!c.joinApproval,"toggleJoinApproval()")
++"</span></div>"
++setRow("users","طلبات الاشتراك","","openJoinRequests()"):"")
++"</div>"}
+html+='<div class="setGroup">الأعضاء</div>'+membersHtml;
+if(!isAdmin&&c.members.includes(me.uid))
+html+='<button class="rowBtn danger" onclick="leaveChat()">'
++'<svg class="ic"><use href="#i-out"/></svg><span>مغادرة '
++(c.type==="group"?"المجموعة":"القناة")+"</span></button>";
+if(isAdmin)
+html+='<button class="rowBtn danger" onclick="deleteRoom()">'
++'<svg class="ic"><use href="#i-trash"/></svg><span>حذف '
++(c.type==="group"?"المجموعة":"القناة")+" نهائيًا</span></button>";
+html+='<button class="rowBtn" onclick="closeSheet()">'
++'<svg class="ic"><use href="#i-x"/></svg><span>إغلاق</span></button>';
+openSheet(html)}
+async function renameRoom(){
+const name=await askText("تغيير الاسم","","الاسم الجديد","حفظ");
+if(!name)return;
+await db.collection("chats").doc(curChat.id).update({name:name})
+.catch(()=>toast("تعذر الحفظ"));
+curChat.name=name;$("chatTitle").textContent=name;chatInfo()}
+async function editRoomDesc(){
+const desc=await askText("الوصف","","اكتب وصف يبان للأعضاء","حفظ");
+if(desc===null)return;
+await db.collection("chats").doc(curChat.id).update({desc:desc})
+.catch(()=>toast("تعذر الحفظ"));
+curChat.desc=desc;chatInfo()}
+async function addMember(){
+const raw=await askText("إضافة عضو","اكتب يوزر الشخص من غير @","username","إضافة");
+if(!raw)return;
+const p=await findByUsername(raw);
+if(!p)return toast("مفيش مستخدم باليوزر ده");
+if(curChat.members.includes(p.uid))return toast("هو عضو أصلًا");
+await db.collection("chats").doc(curChat.id)
+.update({members:FV.arrayUnion(p.uid)}).catch(()=>toast("تعذر الإضافة"));
+curChat.members.push(p.uid);
+await systemMsg("تمت إضافة "+p.name);
+toast("اتضاف "+p.name);chatInfo()}
+async function kickMember(uid){
+const p=await getProfile(uid);
+if(!await askConfirm("إخراج عضو","هيخرج "+p.name+" من المحادثة.","إخراج",true))return;
+await db.collection("chats").doc(curChat.id)
+.update({members:FV.arrayRemove(uid)}).catch(()=>toast("تعذر الإخراج"));
+curChat.members=curChat.members.filter(m=>m!==uid);
+await systemMsg("تمت إزالة "+p.name);
+chatInfo()}
+async function toggleMembersWrite(){
+const next=curChat.membersWrite===false;
+await db.collection("chats").doc(curChat.id).update({membersWrite:next})
+.catch(()=>toast("تعذر الحفظ"));
+curChat.membersWrite=next;chatInfo()}
+async function toggleJoinApproval(){
+const next=!curChat.joinApproval;
+await db.collection("chats").doc(curChat.id).update({joinApproval:next})
+.catch(()=>toast("تعذر الحفظ"));
+curChat.joinApproval=next;chatInfo()}
+async function openJoinRequests(){
+openSheet("<h3>طلبات الاشتراك</h3><div class='empty'>جاري التحميل</div>");
+const snap=await db.collection("joinRequests")
+.where("admin","==",me.uid).get().catch(()=>null);
+const reqs=snap?snap.docs.filter(d=>d.data().chatId===curChat.id):[];
+if(!reqs.length)
+return openSheet("<h3>طلبات الاشتراك</h3><div class='empty'>مفيش طلبات دلوقتي</div>");
+let html="<h3>طلبات الاشتراك</h3>";
+for(const d of reqs){
+const r=d.data();const p=await getProfile(r.uid);
+html+='<div class="chatRow">'+avatarHTML(p,44)
++'<span class="mid"><span class="nm">'+esc(p.name)+"</span>"
++'<span class="last" dir="ltr" style="display:block;text-align:right">@'
++esc(p.username||"")+"</span></span>"
++'<button class="chip on" onclick="reqAccept(\''+d.id+"','"+r.uid+'\')">قبول</button>'
++'<button class="chip" style="color:var(--danger)" onclick="reqReject(\''
++d.id+'\')">رفض</button></div>'}
+openSheet(html)}
+async function reqAccept(reqId,uid){
+await db.collection("chats").doc(curChat.id)
+.update({members:FV.arrayUnion(uid)}).catch(()=>{});
+await db.collection("joinRequests").doc(reqId).delete().catch(()=>{});
+if(!curChat.members.includes(uid))curChat.members.push(uid);
+toast("اتقبل الطلب");openJoinRequests()}
+async function reqReject(reqId){
+await db.collection("joinRequests").doc(reqId).delete().catch(()=>{});
+toast("اترفض الطلب");openJoinRequests()}
+async function leaveChat(){
+if(!await askConfirm("المغادرة","هتخرج ومش هتشوف الرسائل الجديدة.","مغادرة",true))return;
+const name=myProfile.name;
+await systemMsg(name+" غادر "+(curChat.type==="group"?"المجموعة":"القناة"));
+await db.collection("chats").doc(curChat.id)
+.update({members:FV.arrayRemove(me.uid)}).catch(()=>toast("تعذر المغادرة"));
+closeSheet();closeChat()}
+async function deleteRoom(){
+if(!await askConfirm("حذف نهائي",
+"المحادثة وكل رسائلها هتختفي من عند الكل ومفيش رجوع.","حذف نهائي",true))return;
+await db.collection("chats").doc(curChat.id).delete()
+.catch(()=>toast("تعذر الحذف"));
+closeSheet();closeChat();toast("اتحذفت")}
+</script>
+</body>
+</html>
